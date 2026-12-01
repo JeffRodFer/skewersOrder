@@ -436,9 +436,10 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
         configLoja.chavePix ||
         configLoja.chave_pix)) ||
     '';
-
+    
   if (chavePix) {
     texto += `\n*🔑 Chave Pix:* ${chavePix}\n`;
+    texto += `_Envie aqui o comprovante de pagamento._\n`;
   }
 
   const numeroDestino =
