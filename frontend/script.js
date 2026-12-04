@@ -436,7 +436,7 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
         configLoja.chavePix ||
         configLoja.chave_pix)) ||
     '';
-    
+
   if (chavePix) {
     texto += `\n*🔑 Chave Pix:* ${chavePix}\n`;
     texto += `_Envie aqui o comprovante de pagamento._\n`;
@@ -454,6 +454,83 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
   setTimeout(() => {
     window.location.reload();
   }, 800);
+}
+
+// ===================================================
+//  FUNÇÃO PARA CALCULO DE ROTA DE ENTREGA
+// ===================================================
+let taxaCalculadaValida = false;
+
+async function calcularFreteAutomatico() {
+  const infoEl = document.getElementById('infoFreteDistancia');
+  const inputEnd = document.getElementById('cli-endereco');
+
+  if (tipoPedido !== 'Entrega') {
+    taxaDeEntrega = 0;
+    taxaCalculadaValida = true;
+    if (infoEl) infoEl.textContent = 'Taxa isenta (Retirada)';
+    if (typeof atualizarResumoValores === 'function') {
+      atualizarResumoValores();
+    }
+    return;
+  }
+
+  const textoEnd = (inputEnd?.value || '').trim();
+  if (textoEnd.length < 6) {
+    return;
+  }
+
+  // Tenta extrair CEP de 8 dígitos caso o cliente tenha digitado
+  const matchCep = textoEnd.replace(/\D/g, '').match(/\d{8}/);
+  const cep = matchCep ? matchCep[0] : '';
+
+  // Tenta separar "Rua, Número, Bairro"
+  const partes = textoEnd.split(',').map((p) => p.trim());
+  const rua = partes[0] || textoEnd;
+  const numero = partes[1] || '';
+  const bairro = partes[2] || '';
+
+  if (infoEl) infoEl.textContent = 'Calculando distância e frete...';
+
+  try {
+    const resp = await fetch(`${BACKEND_URL}/api/calcular-entrega`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cep,
+        rua,
+        numero,
+        bairro,
+        cidade: 'Recife'
+      })
+    });
+
+    const dados = await resp.json();
+
+    if (!resp.ok) {
+      taxaCalculadaValida = false;
+      if (infoEl) infoEl.textContent = dados.erro || 'Erro no frete.';
+      return;
+    }
+
+    taxaDeEntrega = Number(dados.taxaEntrega);
+    taxaCalculadaValida = true;
+
+    const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
+    if (infoEl) {
+      infoEl.textContent =
+        `Distância: ${dados.distanciaKm} km | Frete: R$ ${valorTxt}`;
+    }
+
+    if (typeof atualizarResumoValores === 'function') {
+      atualizarResumoValores();
+    }
+  } catch (erro) {
+    taxaCalculadaValida = false;
+    if (infoEl) {
+      infoEl.textContent = 'Falha ao consultar distância.';
+    }
+  }
 }
 
 // ===================================================

@@ -86,7 +86,9 @@
 
       <div class="form-group" id="div-endereco" style="display:none;">
         <label>Endereço Completo:</label>
-        <input type="text" id="cli-endereco" placeholder="Rua, Número, Bairro">
+        <input type="text" id="cli-endereco" placeholder="Rua, Número, Bairro (ou CEP)"
+          onblur="calcularFreteAutomatico()" />
+        <small id="infoFreteDistancia"></small>
       </div>
 
       <!-- NOVA ÁREA DE BOTÕES -->
