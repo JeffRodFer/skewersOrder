@@ -182,14 +182,22 @@ function salvarCadastro() {
   alert('Cadastro salvo! Escolha os seus espetinhos.');
 }
 
-function abrirResumo() {
+async function abrirResumo() {
   if (!dadosCliente.nome) {
     alert('Clique em INICIAR PEDIDO primeiro para se identificar.');
     abrirModalCadastro();
     return;
   }
 
-  const ehEntrega = dadosCliente.tipo === 'entregar' || dadosCliente.tipo === 'entrega';
+  const ehEntrega =
+    dadosCliente.tipo === 'entregar' ||
+    dadosCliente.tipo === 'entrega';
+
+  // Garante o cálculo da taxa antes de exibir o resumo
+  if (ehEntrega && !taxaCalculadaValida) {
+    await calcularFreteAutomatico();
+  }
+
   const tipoTxt = ehEntrega
     ? `Entrega (${dadosCliente.endereco})`
     : 'Retirada no local (Taxa isenta)';
@@ -218,7 +226,8 @@ function abrirResumo() {
     return;
   }
 
-  const taxa = ehEntrega ? 5.0 : 0.0;
+  // AQUI estava fixo em 5.0 — agora usa o frete calculado pela distância!
+  const taxa = ehEntrega ? Number(taxaDeEntrega || 0) : 0.0;
   const totalGeral = subtotal + taxa;
 
   if (ehEntrega) {
@@ -459,32 +468,47 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
 // ===================================================
 //  FUNÇÃO PARA CALCULO DE ROTA DE ENTREGA
 // ===================================================
+let taxaDeEntrega = 0;
 let taxaCalculadaValida = false;
 
 async function calcularFreteAutomatico() {
   const infoEl = document.getElementById('infoFreteDistancia');
   const inputEnd = document.getElementById('cli-endereco');
 
-  if (tipoPedido !== 'Entrega') {
+  // Verifica se a opção marcada no cadastro é entrega
+  const radioEntrega = document.querySelector(
+    'input[name="tipoEntrega"]:checked'
+  );
+  const tipoAtual = (
+    radioEntrega?.value ||
+    dadosCliente.tipo ||
+    ''
+  ).toLowerCase();
+
+  const ehEntrega =
+    tipoAtual === 'entregar' || tipoAtual === 'entrega';
+
+  if (!ehEntrega) {
     taxaDeEntrega = 0;
+    dadosCliente.taxaEntrega = 0;
     taxaCalculadaValida = true;
     if (infoEl) infoEl.textContent = 'Taxa isenta (Retirada)';
-    if (typeof atualizarResumoValores === 'function') {
-      atualizarResumoValores();
-    }
     return;
   }
 
-  const textoEnd = (inputEnd?.value || '').trim();
+  const textoEnd = (
+    inputEnd?.value ||
+    dadosCliente.endereco ||
+    ''
+  ).trim();
+
   if (textoEnd.length < 6) {
     return;
   }
 
-  // Tenta extrair CEP de 8 dígitos caso o cliente tenha digitado
   const matchCep = textoEnd.replace(/\D/g, '').match(/\d{8}/);
   const cep = matchCep ? matchCep[0] : '';
 
-  // Tenta separar "Rua, Número, Bairro"
   const partes = textoEnd.split(',').map((p) => p.trim());
   const rua = partes[0] || textoEnd;
   const numero = partes[1] || '';
@@ -514,16 +538,13 @@ async function calcularFreteAutomatico() {
     }
 
     taxaDeEntrega = Number(dados.taxaEntrega);
+    dadosCliente.taxaEntrega = taxaDeEntrega;
     taxaCalculadaValida = true;
 
     const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
     if (infoEl) {
       infoEl.textContent =
         `Distância: ${dados.distanciaKm} km | Frete: R$ ${valorTxt}`;
-    }
-
-    if (typeof atualizarResumoValores === 'function') {
-      atualizarResumoValores();
     }
   } catch (erro) {
     taxaCalculadaValida = false;
