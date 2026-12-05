@@ -12,6 +12,8 @@ let comidas = [];
 let bebidas = [];
 let carrinho = {};
 let dadosCliente = {};
+let taxaDeEntrega = 0;
+let taxaCalculadaValida = false;
 let numeroZap = '';
 let chefeLogado = false;
 let meuGraficoVendas = null;
@@ -336,15 +338,25 @@ async function finalizarPedido() {
   }
 
   const tipoNormalizado = String(dadosCliente.tipo || '').toLowerCase();
-  const ehEntrega = tipoNormalizado === 'entregar' || tipoNormalizado === 'entrega';
-  const taxaDeEntrega = ehEntrega ? 5.0 : 0.0;
-  const totalGeral = subtotal + taxaDeEntrega;
+  const ehEntrega =
+    tipoNormalizado === 'entregar' || tipoNormalizado === 'entrega';
+
+  if (ehEntrega && !taxaCalculadaValida) {
+    await calcularFreteAutomatico();
+  }
+
+  const valorFreteFinal = ehEntrega
+    ? Number(taxaDeEntrega || dadosCliente.taxaEntrega || 0)
+    : 0.0;
+
+  const totalGeral = subtotal + valorFreteFinal;
 
   const pacoteDeDados = {
     tenantId: ID_CLIENTE,
     clienteNome: dadosCliente.nome,
     clienteTelefone: dadosCliente.telefone || '',
     endereco: ehEntrega ? dadosCliente.endereco : '',
+    taxaEntrega: valorFreteFinal,
     total: totalGeral,
     tipoEntrega: ehEntrega ? 'Entrega' : 'Retira',
     formaPagamento: formaPagamentoEscolhida,
@@ -468,8 +480,7 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
 // ===================================================
 //  FUNÇÃO PARA CALCULO DE ROTA DE ENTREGA
 // ===================================================
-let taxaDeEntrega = 0;
-let taxaCalculadaValida = false;
+
 
 async function calcularFreteAutomatico() {
   const infoEl = document.getElementById('infoFreteDistancia');
