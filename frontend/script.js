@@ -1038,6 +1038,25 @@ async function buscarVendasPorData() {
   }
 }
 
+function formatarDataHoraLocal(valorData) {
+  if (!valorData) return '--/--/---- --:--';
+  const dt = new Date(valorData);
+  if (Number.isNaN(dt.getTime())) return String(valorData);
+
+  const dataStr = dt.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+
+  const horaStr = dt.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  return `${dataStr} ${horaStr}`;
+}
+
 async function buscarPedidosDetalhados(inicio, fim) {
   const ul = document.getElementById('listaPedidosDetalhados');
   if (!ul) return;
@@ -1060,9 +1079,8 @@ async function buscarPedidosDetalhados(inicio, fim) {
         const valor = Number(p.total || 0).toFixed(2);
         const nome = p.cliente_nome || 'Cliente';
         const tipo = p.tipo_entrega || 'Pedido';
-        const hora = p.hora_local
-          ? new Date(p.hora_local).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-          : '--:--';
+        const origemData = p.hora_local || p.criado_em || p.created_at;
+        const dataHora = formatarDataHoraLocal(origemData);
 
         const extras = [];
         if (p.farofa === 'Sim') extras.push('Farofa');
@@ -1075,7 +1093,7 @@ async function buscarPedidosDetalhados(inicio, fim) {
 
         return `
           <li style="padding: 10px; border-bottom: 1px solid #444;">
-            <strong>${hora}</strong> — ${nome}
+            <strong>${dataHora}</strong> — ${nome}
             <span style="color: #38bdf8;">[${tipo}]</span>
             <strong style="float: right; color: #4ade80;">R$ ${valor}</strong>
             <br>
@@ -1091,9 +1109,8 @@ async function buscarPedidosDetalhados(inicio, fim) {
       const valor = Number(p.total || 0).toFixed(2);
       const nome = p.cliente_nome || 'Cliente';
       const tipo = p.tipo_entrega || 'Pedido';
-      const hora = p.hora_local
-        ? new Date(p.hora_local).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-        : '--:--';
+      const origemData = p.hora_local || p.criado_em || p.created_at;
+      const dataHora = formatarDataHoraLocal(origemData);
 
       const extras = [];
       if (p.farofa === 'Sim') extras.push('Farofa');
@@ -1101,7 +1118,7 @@ async function buscarPedidosDetalhados(inicio, fim) {
       const extraTxt = extras.length ? ` | ${extras.join(' + ')}` : '';
       const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
 
-      blocoPedidos += `\n• *${hora}* — ${nome} (${tipo})${extraTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
+      blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})${extraTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
     });
 
     textoZapCompleto = `${textoZapResumo}${blocoPedidos}`;
@@ -1150,4 +1167,22 @@ function verificarEstoqueCritico(listaProdutos) {
 
   ul.innerHTML = html;
   caixa.style.display = 'block';
+}
+
+function alternarPainelItensAdmin() {
+  const painel = document.getElementById('painel-itens-admin');
+  const botao = document.getElementById('btn-toggle-itens-admin');
+  if (!painel) return;
+
+  const estaOculto =
+    painel.style.display === 'none' ||
+    getComputedStyle(painel).display === 'none';
+
+  painel.style.display = estaOculto ? 'block' : 'none';
+
+  if (botao) {
+    botao.textContent = estaOculto
+      ? '🔼 Ocultar Ativar / Desativar Itens'
+      : '🛒 Ativar / Desativar Itens';
+  }
 }

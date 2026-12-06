@@ -183,11 +183,20 @@
       </button>
     </div>
 
-    <!-- 1º: Lista de produtos e estoque -->
-    <p style="color: #ccc;">
-      Clique no botão para Ativar ou Desativar os produtos na loja.
-    </p>
-    <div id="lista-admin"></div>
+    <!-- 1º: Lista de produtos e estoque (retrátil) -->
+    <div style="text-align: center; margin: 15px 0;">
+      <button type="button" id="btn-toggle-itens-admin" class="btn-acao" style="width: auto; padding: 10px 18px;"
+        onclick="alternarPainelItensAdmin()">
+        🛒 Ativar / Desativar Itens
+      </button>
+    </div>
+
+    <div id="painel-itens-admin" style="display: none;">
+      <p style="color: #ccc;">
+        Clique no botão para Ativar ou Desativar os produtos na loja.
+      </p>
+      <div id="lista-admin"></div>
+    </div>
 
     <!-- 2º: Botão retrátil NO FINAL do Gerenciar -->
     <div style="text-align: center; margin: 30px 0;">
