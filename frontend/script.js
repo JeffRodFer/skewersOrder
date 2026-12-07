@@ -163,7 +163,7 @@ function verificarEntrega() {
   }
 }
 
-function salvarCadastro() {
+async function salvarCadastro() {
   const nome = document.getElementById('cli-nome')?.value.trim() || '';
   const telefone = document.getElementById('cli-telefone')?.value.trim() || '';
   const tipo = document.getElementById('cli-tipo')?.value || 'retirar';
@@ -180,6 +180,20 @@ function salvarCadastro() {
   }
 
   dadosCliente = { nome, telefone, tipo, endereco };
+  taxaCalculadaValida = false;
+
+  const ehEntrega =
+    String(tipo || '').toLowerCase().trim() === 'entregar' ||
+    String(tipo || '').toLowerCase().trim() === 'entrega';
+
+  if (ehEntrega) {
+    await calcularFreteAutomatico();
+  } else {
+    taxaDeEntrega = 0;
+    dadosCliente.taxaEntrega = 0;
+    taxaCalculadaValida = true;
+  }
+
   fecharModal('modalCadastro');
   alert('Cadastro salvo! Escolha os seus espetinhos.');
 }
@@ -191,17 +205,16 @@ async function abrirResumo() {
     return;
   }
 
-  const ehEntrega =
-    dadosCliente.tipo === 'entregar' ||
-    dadosCliente.tipo === 'entrega';
+  const tipoCli = String(dadosCliente.tipo || '').toLowerCase().trim();
+  const ehEntrega = tipoCli === 'entregar' || tipoCli === 'entrega';
 
-  // Garante o cálculo da taxa antes de exibir o resumo
-  if (ehEntrega && !taxaCalculadaValida) {
+  // Recalcula se for entrega e ainda não tiver taxa válida ou estiver zerada
+  if (ehEntrega && (!taxaCalculadaValida || Number(taxaDeEntrega || 0) <= 0)) {
     await calcularFreteAutomatico();
   }
 
   const tipoTxt = ehEntrega
-    ? `Entrega (${dadosCliente.endereco})`
+    ? `Entrega (${dadosCliente.endereco || 'Endereço não informado'})`
     : 'Retirada no local (Taxa isenta)';
 
   let html = `<strong>Cliente:</strong> ${dadosCliente.nome}<br>`;
@@ -228,8 +241,9 @@ async function abrirResumo() {
     return;
   }
 
-  // AQUI estava fixo em 5.0 — agora usa o frete calculado pela distância!
-  const taxa = ehEntrega ? Number(taxaDeEntrega || 0) : 0.0;
+  const taxa = ehEntrega
+    ? Number(taxaDeEntrega || dadosCliente.taxaEntrega || 0)
+    : 0.0;
   const totalGeral = subtotal + taxa;
 
   if (ehEntrega) {
