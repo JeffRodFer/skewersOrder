@@ -492,15 +492,14 @@ async function calcularFreteAutomatico() {
   const infoEl = document.getElementById('infoFreteDistancia');
   const inputEnd = document.getElementById('cli-endereco');
 
-  // Verifica se a opção marcada no cadastro é entrega
   const radioEntrega = document.querySelector(
     'input[name="tipoEntrega"]:checked'
   );
-  const tipoAtual = (
+  const tipoAtual = String(
     radioEntrega?.value ||
     dadosCliente.tipo ||
     ''
-  ).toLowerCase();
+  ).toLowerCase().trim();
 
   const ehEntrega =
     tipoAtual === 'entregar' || tipoAtual === 'entrega';
@@ -547,23 +546,34 @@ async function calcularFreteAutomatico() {
     });
 
     const dados = await resp.json();
+    console.log('Resposta /api/calcular-entrega:', dados);
 
     if (!resp.ok) {
+      taxaDeEntrega = 0;
+      dadosCliente.taxaEntrega = 0;
       taxaCalculadaValida = false;
       if (infoEl) infoEl.textContent = dados.erro || 'Erro no frete.';
       return;
     }
 
-    taxaDeEntrega = Number(dados.taxaEntrega);
+    const taxaBruta =
+      dados.taxaEntrega ?? dados.taxa_entrega ?? dados.valorFrete ?? 0;
+    const taxaConvertida = Number(taxaBruta);
+
+    taxaDeEntrega = Number.isFinite(taxaConvertida) ? taxaConvertida : 0;
     dadosCliente.taxaEntrega = taxaDeEntrega;
     taxaCalculadaValida = true;
 
     const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
+    const distTxt = dados.distanciaKm ?? '--';
     if (infoEl) {
       infoEl.textContent =
-        `Distância: ${dados.distanciaKm} km | Frete: R$ ${valorTxt}`;
+        `Distância: ${distTxt} km | Frete: R$ ${valorTxt}`;
     }
   } catch (erro) {
+    console.error('Falha ao consultar distância:', erro);
+    taxaDeEntrega = 0;
+    dadosCliente.taxaEntrega = 0;
     taxaCalculadaValida = false;
     if (infoEl) {
       infoEl.textContent = 'Falha ao consultar distância.';
