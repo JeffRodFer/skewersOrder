@@ -213,6 +213,20 @@ async function abrirResumo() {
     await calcularFreteAutomatico();
   }
 
+  const taxaVerificada = ehEntrega
+    ? Number(taxaDeEntrega || dadosCliente.taxaEntrega || 0)
+    : 0;
+
+  // TRAVA: Bloqueia abrir o resumo se for entrega e o frete não foi validado
+  if (ehEntrega && (!taxaCalculadaValida || taxaVerificada <= 0)) {
+    alert(
+      'Não foi possível calcular a taxa de entrega para este endereço.\n\n' +
+      'Verifique se a rua, o número ou o CEP estão corretos, ou se a rua esta fora da area de entrega. no seu cadastro.'
+    );
+    abrirModalCadastro();
+    return;
+  }
+
   const tipoTxt = ehEntrega
     ? `Entrega (${dadosCliente.endereco || 'Endereço não informado'})`
     : 'Retirada no local (Taxa isenta)';
@@ -241,9 +255,7 @@ async function abrirResumo() {
     return;
   }
 
-  const taxa = ehEntrega
-    ? Number(taxaDeEntrega || dadosCliente.taxaEntrega || 0)
-    : 0.0;
+  const taxa = ehEntrega ? taxaVerificada : 0.0;
   const totalGeral = subtotal + taxa;
 
   if (ehEntrega) {
