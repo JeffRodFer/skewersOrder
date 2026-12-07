@@ -407,6 +407,12 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
   const idTexto = pedidoSalvo && pedidoSalvo.id ? String(pedidoSalvo.id) : '';
   const protocolo = idTexto ? idTexto.substring(0, 6).toUpperCase() : 'NOVO';
 
+  const tipoNormalizado = String(pacoteDeDados.tipoEntrega || '').toLowerCase();
+  const ehEntregaZap = tipoNormalizado === 'entrega' || tipoNormalizado === 'entregar';
+  const taxaNum = ehEntregaZap
+    ? Number(taxaDeEntrega ?? pacoteDeDados.taxaEntrega ?? 0)
+    : 0;
+
   let texto = `*NOVO PEDIDO - #${protocolo}*\n\n`;
   texto += `*Cliente:* ${pacoteDeDados.clienteNome}\n`;
 
@@ -414,7 +420,7 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
     texto += `*Telefone:* ${pacoteDeDados.clienteTelefone}\n`;
   }
 
-  if (pacoteDeDados.tipoEntrega === 'Entrega' || pacoteDeDados.tipoEntrega === 'entregar') {
+  if (ehEntregaZap) {
     texto += `*Tipo:* Entrega 🛵\n`;
     if (pacoteDeDados.endereco) {
       texto += `*Endereço:* ${pacoteDeDados.endereco}\n`;
@@ -439,10 +445,10 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
   }
 
   texto += `\n*📊 Resumo dos Valores:*\n`;
-  if (taxaDeEntrega > 0) {
-    const subtotalPuro = Number(pacoteDeDados.total) - Number(taxaDeEntrega);
+  if (ehEntregaZap) {
+    const subtotalPuro = Number(pacoteDeDados.total) - taxaNum;
     texto += `Subtotal: R$ ${subtotalPuro.toFixed(2).replace('.', ',')}\n`;
-    texto += `Taxa de Entrega: R$ ${Number(taxaDeEntrega).toFixed(2).replace('.', ',')}\n`;
+    texto += `Taxa de Entrega: R$ ${taxaNum.toFixed(2).replace('.', ',')}\n`;
   } else {
     texto += `Taxa de Entrega: Isenta (Retirada)\n`;
   }
