@@ -1182,7 +1182,7 @@ function alternarPainelItensAdmin() {
 
   if (botao) {
     botao.textContent = estaOculto
-      ? '🔼 Ocultar Ativar / Desativar Itens'
+      ? '🛒 Ocultar Ativar / Desativar Itens'
       : '🛒 Ativar / Desativar Itens';
   }
 }
