@@ -557,6 +557,7 @@ async function calcularFreteAutomatico() {
   const bairro = partes[2] || '';
 
   if (infoEl) infoEl.textContent = 'Calculando distância e frete...';
+  ultimoErroFrete = '';
 
   try {
     const resp = await fetch(`${BACKEND_URL}/api/calcular-entrega`, {
@@ -578,17 +579,25 @@ async function calcularFreteAutomatico() {
       taxaDeEntrega = 0;
       dadosCliente.taxaEntrega = 0;
       taxaCalculadaValida = false;
-      if (infoEl) infoEl.textContent = dados.erro || 'Erro no frete.';
+      ultimoErroFrete = dados.erro || 'Erro no frete.';
+      if (infoEl) infoEl.textContent = ultimoErroFrete;
       return;
     }
 
     const taxaBruta =
       dados.taxaEntrega ?? dados.taxa_entrega ?? dados.valorFrete ?? 0;
     const taxaConvertida = Number(taxaBruta);
+    const taxaValida = Number.isFinite(taxaConvertida) && taxaConvertida > 0;
 
-    taxaDeEntrega = Number.isFinite(taxaConvertida) ? taxaConvertida : 0;
+    taxaDeEntrega = taxaValida ? taxaConvertida : 0;
     dadosCliente.taxaEntrega = taxaDeEntrega;
-    taxaCalculadaValida = true;
+    taxaCalculadaValida = taxaValida;
+
+    if (!taxaValida) {
+      ultimoErroFrete = 'Taxa de entrega inválida para este endereço.';
+      if (infoEl) infoEl.textContent = ultimoErroFrete;
+      return;
+    }
 
     const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
     const distTxt = dados.distanciaKm ?? '--';
@@ -601,8 +610,9 @@ async function calcularFreteAutomatico() {
     taxaDeEntrega = 0;
     dadosCliente.taxaEntrega = 0;
     taxaCalculadaValida = false;
+    ultimoErroFrete = 'Falha ao consultar distância.';
     if (infoEl) {
-      infoEl.textContent = 'Falha ao consultar distância.';
+      infoEl.textContent = ultimoErroFrete;
     }
   }
 }
