@@ -221,7 +221,7 @@ async function abrirResumo() {
   if (ehEntrega && (!taxaCalculadaValida || taxaVerificada <= 0)) {
     alert(
       'Não foi possível calcular a taxa de entrega para este endereço.\n\n' +
-      'Verifique se a rua, o número ou o CEP estão corretos, ou se a rua esta fora da area de entrega. no seu cadastro.'
+      'Verifique se a rua, o número ou o CEP estão corretos, ou se a rua está fora da área de entrega no seu cadastro.'
     );
     abrirModalCadastro();
     return;
