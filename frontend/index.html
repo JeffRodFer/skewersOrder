@@ -84,12 +84,40 @@
         </select>
       </div>
 
-      <div class="form-group" id="div-endereco" style="display:none;">
-        <label>Endereço Completo:</label>
-        <input type="text" id="cli-endereco" placeholder="Rua, Número, Bairro (ou CEP)"
-          onblur="calcularFreteAutomatico()" />
-        <small id="infoFreteDistancia"></small>
+      <div class="form-group">
+        <label>Retirada ou Entrega?</label>
+        <select id="cli-tipo" onchange="verificarEntrega()">
+          <option value="retirar">Vou retirar no local</option>
+          <option value="entregar">Quero entrega (Terá taxa)</option>
+        </select>
       </div>
+
+      <div class="form-group" id="div-endereco" style="display:none;">
+        <label for="endCep">CEP (opcional):</label>
+        <input type="text" id="endCep" placeholder="Ex.: 50710-290" maxlength="9" inputmode="numeric"
+          onblur="calcularFreteAutomatico()" />
+
+        <label for="endRua" style="margin-top:8px;">Rua / Logradouro:</label>
+        <input type="text" id="endRua" placeholder="Ex.: Rua Neto Campelo" onblur="calcularFreteAutomatico()" />
+
+        <label for="endNumero" style="margin-top:8px;">Número:</label>
+        <input type="text" id="endNumero" placeholder="Ex.: 109" inputmode="numeric"
+          onblur="calcularFreteAutomatico()" />
+
+        <label for="endComplemento" style="margin-top:8px;">Complemento:</label>
+        <input type="text" id="endComplemento" placeholder="Ex.: Apto 201, Bloco B (opcional)" />
+
+        <label for="endBairro" style="margin-top:8px;">Bairro:</label>
+        <input type="text" id="endBairro" placeholder="Ex.: Torre" onblur="calcularFreteAutomatico()" />
+
+        <small id="infoFreteDistancia" style="display:block; margin-top:6px;"></small>
+      </div>
+
+      <!-- NOVA ÁREA DE BOTÕES -->
+      <button type="button" class="btn-acao" onclick="fecharModalCadastro()"
+        style="flex: 1; background-color: #666666;">
+        Voltar
+      </button>
 
       <!-- NOVA ÁREA DE BOTÕES -->
       <button type="button" class="btn-acao" onclick="fecharModalCadastro()"

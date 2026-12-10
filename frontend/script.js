@@ -152,14 +152,16 @@ function abrirModalAdmin() {
 function verificarEntrega() {
   const tipo = document.getElementById('cli-tipo')?.value;
   const divEnd = document.getElementById('div-endereco');
-  const campoEnd = document.getElementById('cli-endereco');
   if (!divEnd) return;
 
   if (tipo === 'entregar') {
     divEnd.style.display = 'block';
   } else {
     divEnd.style.display = 'none';
-    if (campoEnd) campoEnd.value = '';
+    ['endCep', 'endRua', 'endNumero', 'endComplemento', 'endBairro'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
   }
 }
 
@@ -167,24 +169,55 @@ async function salvarCadastro() {
   const nome = document.getElementById('cli-nome')?.value.trim() || '';
   const telefone = document.getElementById('cli-telefone')?.value.trim() || '';
   const tipo = document.getElementById('cli-tipo')?.value || 'retirar';
-  const endereco = document.getElementById('cli-endereco')?.value.trim() || '';
+
+  const cep = (document.getElementById('endCep')?.value || '').replace(/\D/g, '');
+  const rua = (document.getElementById('endRua')?.value || '').trim();
+  const numero = (document.getElementById('endNumero')?.value || '').trim();
+  const complemento = (document.getElementById('endComplemento')?.value || '').trim();
+  const bairro = (document.getElementById('endBairro')?.value || '').trim();
 
   if (!nome) {
     alert('Por favor, preencha o seu nome!');
     return;
   }
 
-  if (tipo === 'entregar' && !endereco) {
-    alert('Para entrega, precisamos que preencha o endereço completo!');
-    return;
-  }
-
-  dadosCliente = { nome, telefone, tipo, endereco };
-  taxaCalculadaValida = false;
-
   const ehEntrega =
     String(tipo || '').toLowerCase().trim() === 'entregar' ||
     String(tipo || '').toLowerCase().trim() === 'entrega';
+
+  if (ehEntrega && (!rua || (!numero && cep.length !== 8))) {
+    alert('Para entrega, preencha pelo menos a Rua e o Número (ou um CEP válido)!');
+    return;
+  }
+
+  const cepFormatado =
+    cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : '';
+
+  const enderecoFormatado = [
+    rua,
+    numero ? `nº ${numero}` : '',
+    complemento,
+    bairro,
+    cepFormatado ? `CEP ${cepFormatado}` : ''
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  dadosCliente = {
+    nome,
+    telefone,
+    tipo,
+    endereco: enderecoFormatado,
+    enderecoDetalhes: {
+      cep,
+      rua,
+      numero,
+      complemento,
+      bairro
+    }
+  };
+
+  taxaCalculadaValida = false;
 
   if (ehEntrega) {
     await calcularFreteAutomatico();
@@ -516,13 +549,14 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
 
 async function calcularFreteAutomatico() {
   const infoEl = document.getElementById('infoFreteDistancia');
-  const inputEnd = document.getElementById('cli-endereco');
 
   const radioEntrega = document.querySelector(
     'input[name="tipoEntrega"]:checked'
   );
+  const selectTipo = document.getElementById('cli-tipo')?.value;
   const tipoAtual = String(
     radioEntrega?.value ||
+    selectTipo ||
     dadosCliente.tipo ||
     ''
   ).toLowerCase().trim();
@@ -538,23 +572,19 @@ async function calcularFreteAutomatico() {
     return;
   }
 
-  const textoEnd = (
-    inputEnd?.value ||
-    dadosCliente.endereco ||
-    ''
-  ).trim();
+  const rua = (document.getElementById('endRua')?.value || '').trim();
+  const numero = (document.getElementById('endNumero')?.value || '').trim();
+  const complemento = (document.getElementById('endComplemento')?.value || '').trim();
+  const bairro = (document.getElementById('endBairro')?.value || '').trim();
+  const cep = (document.getElementById('endCep')?.value || '').replace(/\D/g, '');
 
-  if (textoEnd.length < 6) {
+  if (!rua && cep.length !== 8) {
+    taxaDeEntrega = 0;
+    dadosCliente.taxaEntrega = 0;
+    taxaCalculadaValida = false;
+    if (infoEl) infoEl.textContent = 'Preencha rua ou CEP para calcular o frete.';
     return;
   }
-
-  const matchCep = textoEnd.replace(/\D/g, '').match(/\d{8}/);
-  const cep = matchCep ? matchCep[0] : '';
-
-  const partes = textoEnd.split(',').map((p) => p.trim());
-  const rua = partes[0] || textoEnd;
-  const numero = partes[1] || '';
-  const bairro = partes[2] || '';
 
   if (infoEl) infoEl.textContent = 'Calculando distância e frete...';
   ultimoErroFrete = '';
@@ -568,6 +598,7 @@ async function calcularFreteAutomatico() {
         rua,
         numero,
         bairro,
+        complemento,
         cidade: 'Recife'
       })
     });
