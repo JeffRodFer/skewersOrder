@@ -542,13 +542,63 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
   }, 800);
 }
 
+
 // ===================================================
 //  FUNÇÃO PARA CALCULO DE ROTA DE ENTREGA
 // ===================================================
 
 let ultimaAssinaturaFrete = '';
 
-async function calcularFreteAutomatico() {
+function resetarEstadoFrete(mensagem = '') {
+  ultimaAssinaturaFrete = '';
+  ultimoErroFrete = '';
+  taxaDeEntrega = 0;
+  dadosCliente.taxaEntrega = 0;
+  taxaCalculadaValida = false;
+
+  const infoEl = document.getElementById('infoFreteDistancia');
+  if (infoEl) {
+    infoEl.textContent = mensagem;
+  }
+}
+
+function configurarEventosEnderecoFrete() {
+  const campoCep = document.getElementById('endCep');
+  const camposEndereco = [
+    document.getElementById('endCep'),
+    document.getElementById('endRua'),
+    document.getElementById('endNumero'),
+    document.getElementById('endBairro')
+  ].filter(Boolean);
+
+  camposEndereco.forEach((campo) => {
+    campo.addEventListener('input', () => {
+      const cepLimpo = (campoCep?.value || '').replace(/\D/g, '');
+      if (campo === campoCep && cepLimpo.length === 8) {
+        resetarEstadoFrete('Calculando distância e frete...');
+        calcularFreteAutomatico(true);
+      } else {
+        resetarEstadoFrete(
+          cepLimpo.length > 0 && cepLimpo.length < 8
+            ? 'Digite os 8 dígitos do CEP...'
+            : ''
+        );
+      }
+    });
+
+    campo.addEventListener('blur', () => {
+      calcularFreteAutomatico(false);
+    });
+  });
+}
+
+campo.addEventListener('blur', () => {
+  calcularFreteAutomatico(false);
+});
+
+
+
+async function calcularFreteAutomatico(forcarRecalculo = false) {
   const infoEl = document.getElementById('infoFreteDistancia');
 
   const radioEntrega = document.querySelector(
@@ -591,7 +641,7 @@ async function calcularFreteAutomatico() {
 
   // Não recalcula se rua, número, bairro e CEP não mudaram desde a última consulta
   const assinaturaAtual = `${cep}|${rua.toLowerCase()}|${numero.toLowerCase()}|${bairro.toLowerCase()}`;
-  if (assinaturaAtual === ultimaAssinaturaFrete && infoEl?.textContent) {
+  if (!forcarRecalculo && assinaturaAtual === ultimaAssinaturaFrete && infoEl?.textContent) {
     return;
   }
   ultimaAssinaturaFrete = assinaturaAtual;
