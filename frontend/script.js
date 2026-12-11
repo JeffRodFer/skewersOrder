@@ -564,9 +564,10 @@ function resetarEstadoFrete(mensagem = '') {
 
 function configurarEventosEnderecoFrete() {
   const campoCep = document.getElementById('endCep');
+  const campoRua = document.getElementById('endRua');
   const camposEndereco = [
-    document.getElementById('endCep'),
-    document.getElementById('endRua'),
+    campoCep,
+    campoRua,
     document.getElementById('endNumero'),
     document.getElementById('endBairro')
   ].filter(Boolean);
@@ -574,7 +575,10 @@ function configurarEventosEnderecoFrete() {
   camposEndereco.forEach((campo) => {
     campo.addEventListener('input', () => {
       const cepLimpo = (campoCep?.value || '').replace(/\D/g, '');
+
+      // Se digitou um CEP novo de 8 dígitos, limpa a rua antiga para não misturar
       if (campo === campoCep && cepLimpo.length === 8) {
+        if (campoRua) campoRua.value = '';
         resetarEstadoFrete('Calculando distância e frete...');
         calcularFreteAutomatico(true);
       } else {
@@ -592,9 +596,7 @@ function configurarEventosEnderecoFrete() {
   });
 }
 
-campo.addEventListener('blur', () => {
-  calcularFreteAutomatico(false);
-});
+
 
 
 
@@ -1329,4 +1331,8 @@ function alternarPainelItensAdmin() {
       ? '🛒 Ocultar Ativar / Desativar Itens'
       : '🛒 Ativar / Desativar Itens';
   }
+}
+
+if (typeof configurarEventosEnderecoFrete === 'function') {
+  configurarEventosEnderecoFrete();
 }
