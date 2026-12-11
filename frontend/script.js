@@ -546,7 +546,6 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
 //  FUNÇÃO PARA CALCULO DE ROTA DE ENTREGA
 // ===================================================
 
-
 let ultimaAssinaturaFrete = '';
 
 async function calcularFreteAutomatico() {
@@ -582,6 +581,7 @@ async function calcularFreteAutomatico() {
   const cep = (document.getElementById('endCep')?.value || '').replace(/\D/g, '');
 
   if (!rua && cep.length !== 8) {
+    ultimaAssinaturaFrete = '';
     taxaDeEntrega = 0;
     dadosCliente.taxaEntrega = 0;
     taxaCalculadaValida = false;
@@ -596,49 +596,67 @@ async function calcularFreteAutomatico() {
   }
   ultimaAssinaturaFrete = assinaturaAtual;
 
-  const dados = await resp.json();
-  console.log('Resposta /api/calcular-entrega:', dados);
+  if (infoEl) infoEl.textContent = 'Calculando distância e frete...';
+  ultimoErroFrete = '';
 
-  if (!resp.ok) {
+  try {
+    const resp = await fetch(`${BACKEND_URL}/api/calcular-entrega`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cep,
+        rua,
+        numero,
+        bairro,
+        complemento,
+        cidade: 'Recife'
+      })
+    });
+
+    const dados = await resp.json();
+    console.log('Resposta /api/calcular-entrega:', dados);
+
+    if (!resp.ok) {
+      taxaDeEntrega = 0;
+      dadosCliente.taxaEntrega = 0;
+      taxaCalculadaValida = false;
+      ultimoErroFrete = dados.erro || 'Erro no frete.';
+      if (infoEl) infoEl.textContent = ultimoErroFrete;
+      return;
+    }
+
+    const taxaBruta =
+      dados.taxaEntrega ?? dados.taxa_entrega ?? dados.valorFrete ?? 0;
+    const taxaConvertida = Number(taxaBruta);
+    const taxaValida = Number.isFinite(taxaConvertida) && taxaConvertida > 0;
+
+    taxaDeEntrega = taxaValida ? taxaConvertida : 0;
+    dadosCliente.taxaEntrega = taxaDeEntrega;
+    taxaCalculadaValida = taxaValida;
+
+    if (!taxaValida) {
+      ultimoErroFrete = 'Taxa de entrega inválida para este endereço.';
+      if (infoEl) infoEl.textContent = ultimoErroFrete;
+      return;
+    }
+
+    const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
+    const distTxt = dados.distanciaKm ?? '--';
+    if (infoEl) {
+      infoEl.textContent =
+        `Distância: ${distTxt} km | Frete: R$ ${valorTxt}`;
+    }
+  } catch (erro) {
+    console.error('Falha ao consultar distância:', erro);
+    ultimaAssinaturaFrete = '';
     taxaDeEntrega = 0;
     dadosCliente.taxaEntrega = 0;
     taxaCalculadaValida = false;
-    ultimoErroFrete = dados.erro || 'Erro no frete.';
-    if (infoEl) infoEl.textContent = ultimoErroFrete;
-    return;
+    ultimoErroFrete = 'Falha ao consultar distância.';
+    if (infoEl) {
+      infoEl.textContent = ultimoErroFrete;
+    }
   }
-
-  const taxaBruta =
-    dados.taxaEntrega ?? dados.taxa_entrega ?? dados.valorFrete ?? 0;
-  const taxaConvertida = Number(taxaBruta);
-  const taxaValida = Number.isFinite(taxaConvertida) && taxaConvertida > 0;
-
-  taxaDeEntrega = taxaValida ? taxaConvertida : 0;
-  dadosCliente.taxaEntrega = taxaDeEntrega;
-  taxaCalculadaValida = taxaValida;
-
-  if (!taxaValida) {
-    ultimoErroFrete = 'Taxa de entrega inválida para este endereço.';
-    if (infoEl) infoEl.textContent = ultimoErroFrete;
-    return;
-  }
-
-  const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
-  const distTxt = dados.distanciaKm ?? '--';
-  if (infoEl) {
-    infoEl.textContent =
-      `Distância: ${distTxt} km | Frete: R$ ${valorTxt}`;
-  }
-} catch (erro) {
-  console.error('Falha ao consultar distância:', erro);
-  taxaDeEntrega = 0;
-  dadosCliente.taxaEntrega = 0;
-  taxaCalculadaValida = false;
-  ultimoErroFrete = 'Falha ao consultar distância.';
-  if (infoEl) {
-    infoEl.textContent = ultimoErroFrete;
-  }
-}
 }
 
 // ===================================================
