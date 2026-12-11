@@ -547,6 +547,8 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
 // ===================================================
 
 
+let ultimaAssinaturaFrete = '';
+
 async function calcularFreteAutomatico() {
   const infoEl = document.getElementById('infoFreteDistancia');
 
@@ -565,6 +567,7 @@ async function calcularFreteAutomatico() {
     tipoAtual === 'entregar' || tipoAtual === 'entrega';
 
   if (!ehEntrega) {
+    ultimaAssinaturaFrete = '';
     taxaDeEntrega = 0;
     dadosCliente.taxaEntrega = 0;
     taxaCalculadaValida = true;
@@ -586,66 +589,56 @@ async function calcularFreteAutomatico() {
     return;
   }
 
-  if (infoEl) infoEl.textContent = 'Calculando distância e frete...';
-  ultimoErroFrete = '';
+  // Não recalcula se rua, número, bairro e CEP não mudaram desde a última consulta
+  const assinaturaAtual = `${cep}|${rua.toLowerCase()}|${numero.toLowerCase()}|${bairro.toLowerCase()}`;
+  if (assinaturaAtual === ultimaAssinaturaFrete && infoEl?.textContent) {
+    return;
+  }
+  ultimaAssinaturaFrete = assinaturaAtual;
 
-  try {
-    const resp = await fetch(`${BACKEND_URL}/api/calcular-entrega`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        cep,
-        rua,
-        numero,
-        bairro,
-        complemento,
-        cidade: 'Recife'
-      })
-    });
+  const dados = await resp.json();
+  console.log('Resposta /api/calcular-entrega:', dados);
 
-    const dados = await resp.json();
-    console.log('Resposta /api/calcular-entrega:', dados);
-
-    if (!resp.ok) {
-      taxaDeEntrega = 0;
-      dadosCliente.taxaEntrega = 0;
-      taxaCalculadaValida = false;
-      ultimoErroFrete = dados.erro || 'Erro no frete.';
-      if (infoEl) infoEl.textContent = ultimoErroFrete;
-      return;
-    }
-
-    const taxaBruta =
-      dados.taxaEntrega ?? dados.taxa_entrega ?? dados.valorFrete ?? 0;
-    const taxaConvertida = Number(taxaBruta);
-    const taxaValida = Number.isFinite(taxaConvertida) && taxaConvertida > 0;
-
-    taxaDeEntrega = taxaValida ? taxaConvertida : 0;
-    dadosCliente.taxaEntrega = taxaDeEntrega;
-    taxaCalculadaValida = taxaValida;
-
-    if (!taxaValida) {
-      ultimoErroFrete = 'Taxa de entrega inválida para este endereço.';
-      if (infoEl) infoEl.textContent = ultimoErroFrete;
-      return;
-    }
-
-    const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
-    const distTxt = dados.distanciaKm ?? '--';
-    if (infoEl) {
-      infoEl.textContent =
-        `Distância: ${distTxt} km | Frete: R$ ${valorTxt}`;
-    }
-  } catch (erro) {
-    console.error('Falha ao consultar distância:', erro);
+  if (!resp.ok) {
     taxaDeEntrega = 0;
     dadosCliente.taxaEntrega = 0;
     taxaCalculadaValida = false;
-    ultimoErroFrete = 'Falha ao consultar distância.';
-    if (infoEl) {
-      infoEl.textContent = ultimoErroFrete;
-    }
+    ultimoErroFrete = dados.erro || 'Erro no frete.';
+    if (infoEl) infoEl.textContent = ultimoErroFrete;
+    return;
   }
+
+  const taxaBruta =
+    dados.taxaEntrega ?? dados.taxa_entrega ?? dados.valorFrete ?? 0;
+  const taxaConvertida = Number(taxaBruta);
+  const taxaValida = Number.isFinite(taxaConvertida) && taxaConvertida > 0;
+
+  taxaDeEntrega = taxaValida ? taxaConvertida : 0;
+  dadosCliente.taxaEntrega = taxaDeEntrega;
+  taxaCalculadaValida = taxaValida;
+
+  if (!taxaValida) {
+    ultimoErroFrete = 'Taxa de entrega inválida para este endereço.';
+    if (infoEl) infoEl.textContent = ultimoErroFrete;
+    return;
+  }
+
+  const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
+  const distTxt = dados.distanciaKm ?? '--';
+  if (infoEl) {
+    infoEl.textContent =
+      `Distância: ${distTxt} km | Frete: R$ ${valorTxt}`;
+  }
+} catch (erro) {
+  console.error('Falha ao consultar distância:', erro);
+  taxaDeEntrega = 0;
+  dadosCliente.taxaEntrega = 0;
+  taxaCalculadaValida = false;
+  ultimoErroFrete = 'Falha ao consultar distância.';
+  if (infoEl) {
+    infoEl.textContent = ultimoErroFrete;
+  }
+}
 }
 
 // ===================================================
