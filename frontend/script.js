@@ -580,7 +580,7 @@ function configurarEventosEnderecoFrete() {
       if (campo === campoCep && cepLimpo.length === 8) {
         if (campoRua) campoRua.value = '';
         resetarEstadoFrete('Calculando distância e frete...');
-        calcularFreteAutomatico(true);
+        agendarCalculoFrete(true, 300);
       } else {
         resetarEstadoFrete(
           cepLimpo.length > 0 && cepLimpo.length < 8
@@ -591,31 +591,39 @@ function configurarEventosEnderecoFrete() {
     });
 
     campo.addEventListener('blur', () => {
-      calcularFreteAutomatico(false);
+      agendarCalculoFrete(false, 250);
     });
   });
 }
 
+campo.addEventListener('blur', () => {
+  calcularFreteAutomatico(false);
+});
 
 
 
+
+
+let calculandoFreteAgora = false;
+let timerDebounceFrete = null;
+
+function agendarCalculoFrete(forcarRecalculo = false, atrasoMs = 350) {
+  clearTimeout(timerDebounceFrete);
+  timerDebounceFrete = setTimeout(() => {
+    calcularFreteAutomatico(forcarRecalculo);
+  }, atrasoMs);
+}
 
 async function calcularFreteAutomatico(forcarRecalculo = false) {
   const infoEl = document.getElementById('infoFreteDistancia');
 
-  const radioEntrega = document.querySelector(
-    'input[name="tipoEntrega"]:checked'
-  );
+  const radioEntrega = document.querySelector('input[name="tipoEntrega"]:checked');
   const selectTipo = document.getElementById('cli-tipo')?.value;
   const tipoAtual = String(
-    radioEntrega?.value ||
-    selectTipo ||
-    dadosCliente.tipo ||
-    ''
+    radioEntrega?.value || selectTipo || dadosCliente.tipo || ''
   ).toLowerCase().trim();
 
-  const ehEntrega =
-    tipoAtual === 'entregar' || tipoAtual === 'entrega';
+  const ehEntrega = tipoAtual === 'entregar' || tipoAtual === 'entrega';
 
   if (!ehEntrega) {
     ultimaAssinaturaFrete = '';
@@ -641,13 +649,18 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
     return;
   }
 
-  // Não recalcula se rua, número, bairro e CEP não mudaram desde a última consulta
   const assinaturaAtual = `${cep}|${rua.toLowerCase()}|${numero.toLowerCase()}|${bairro.toLowerCase()}`;
-  if (!forcarRecalculo && assinaturaAtual === ultimaAssinaturaFrete && infoEl?.textContent) {
+
+  // Impede tréplica: se já está calculando o mesmo endereço ou já calculou, sai na hora
+  if (!forcarRecalculo && assinaturaAtual === ultimaAssinaturaFrete) {
     return;
   }
-  ultimaAssinaturaFrete = assinaturaAtual;
+  if (calculandoFreteAgora && assinaturaAtual === ultimaAssinaturaFrete) {
+    return;
+  }
 
+  ultimaAssinaturaFrete = assinaturaAtual;
+  calculandoFreteAgora = true;
   if (infoEl) infoEl.textContent = 'Calculando distância e frete...';
   ultimoErroFrete = '';
 
@@ -677,8 +690,7 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
       return;
     }
 
-    const taxaBruta =
-      dados.taxaEntrega ?? dados.taxa_entrega ?? dados.valorFrete ?? 0;
+    const taxaBruta = dados.taxaEntrega ?? dados.taxa_entrega ?? dados.valorFrete ?? 0;
     const taxaConvertida = Number(taxaBruta);
     const taxaValida = Number.isFinite(taxaConvertida) && taxaConvertida > 0;
 
@@ -695,8 +707,7 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
     const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
     const distTxt = dados.distanciaKm ?? '--';
     if (infoEl) {
-      infoEl.textContent =
-        `Distância: ${distTxt} km | Frete: R$ ${valorTxt}`;
+      infoEl.textContent = `Distância: ${distTxt} km | Frete: R$ ${valorTxt}`;
     }
   } catch (erro) {
     console.error('Falha ao consultar distância:', erro);
@@ -705,9 +716,9 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
     dadosCliente.taxaEntrega = 0;
     taxaCalculadaValida = false;
     ultimoErroFrete = 'Falha ao consultar distância.';
-    if (infoEl) {
-      infoEl.textContent = ultimoErroFrete;
-    }
+    if (infoEl) infoEl.textContent = ultimoErroFrete;
+  } finally {
+    calculandoFreteAgora = false;
   }
 }
 
