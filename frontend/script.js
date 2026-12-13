@@ -1283,55 +1283,61 @@ async function buscarPedidosDetalhados(inicio, fim) {
         `;
       })
       .join('');
+  } catch (err) {
+    console.error('Erro ao buscar pedidos detalhados:', err);
+    ul.innerHTML = '<li>Erro ao carregar pedidos.</li>';
+    textoZapCompleto = '';
+  }
+}
 
-    let blocoPedidos = '\n\n🧾 *PEDIDOS DETALHADOS:*\n';
-    pedidos.forEach((p) => {
-      const valor = Number(p.total || 0).toFixed(2);
-      const nome = p.cliente_nome || 'Cliente';
-      const tipo = p.tipo_entrega || 'Pedido';
-      const origemData = p.hora_local || p.criado_em || p.created_at;
-      const dataHora = formatarDataHoraLocal(origemData);
-      const itensTxt = formatarItensPedidoRelatorio(p);
-      const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
+let blocoPedidos = '\n\n🧾 *PEDIDOS DETALHADOS:*\n';
+pedidos.forEach((p) => {
+  const valor = Number(p.total || 0).toFixed(2);
+  const nome = p.cliente_nome || 'Cliente';
+  const tipo = p.tipo_entrega || 'Pedido';
+  const origemData = p.hora_local || p.criado_em || p.created_at;
+  const dataHora = formatarDataHoraLocal(origemData);
+  const itensTxt = formatarItensPedidoRelatorio(p);
+  const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
 
-      blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})\n  *Pedido:* ${itensTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
-    });
+  blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})\n  *Pedido:* ${itensTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
+});
 
-    async function buscarPedidosDetalhados(inicio, fim) {
-      const ul = document.getElementById('listaPedidosDetalhados');
-      if (!ul) return;
+async function buscarPedidosDetalhados(inicio, fim) {
+  const ul = document.getElementById('listaPedidosDetalhados');
+  if (!ul) return;
 
-      ul.innerHTML = '<li>Carregando pedidos...</li>';
+  ul.innerHTML = '<li>Carregando pedidos...</li>';
 
-      try {
-        const urlPed = `${BACKEND_URL}/api/relatorios/pedidos/${ID_CLIENTE}?inicio=${inicio}&fim=${fim}`;
-        const resp = await fetch(urlPed);
-        const pedidos = await resp.json();
+  try {
+    const urlPed = `${BACKEND_URL}/api/relatorios/pedidos/${ID_CLIENTE}?inicio=${inicio}&fim=${fim}`;
+    const resp = await fetch(urlPed);
+    const pedidos = await resp.json();
 
-        if (!Array.isArray(pedidos) || pedidos.length === 0) {
-          ul.innerHTML = '<li>Nenhum pedido detalhado.</li>';
-          textoZapCompleto = '';
-          return;
-        }
+    if (!Array.isArray(pedidos) || pedidos.length === 0) {
+      ul.innerHTML = '<li>Nenhum pedido detalhado.</li>';
+      textoZapCompleto = '';
+      return;
+    }
 
-        ul.innerHTML = pedidos
-          .map((p) => {
-            const valor = Number(p.total || 0).toFixed(2);
-            const nome = p.cliente_nome || 'Cliente';
-            const tipo = p.tipo_entrega || 'Pedido';
-            const origemData = p.hora_local || p.criado_em || p.created_at;
-            const dataHora = formatarDataHoraLocal(origemData);
+    ul.innerHTML = pedidos
+      .map((p) => {
+        const valor = Number(p.total || 0).toFixed(2);
+        const nome = p.cliente_nome || 'Cliente';
+        const tipo = p.tipo_entrega || 'Pedido';
+        const origemData = p.hora_local || p.criado_em || p.created_at;
+        const dataHora = formatarDataHoraLocal(origemData);
 
-            const extras = [];
-            if (p.farofa === 'Sim') extras.push('Farofa');
-            if (p.vinagrete === 'Sim') extras.push('Vinagrete');
-            const txtExtras = extras.length > 0 ? ` (${extras.join(' + ')})` : '';
+        const extras = [];
+        if (p.farofa === 'Sim') extras.push('Farofa');
+        if (p.vinagrete === 'Sim') extras.push('Vinagrete');
+        const txtExtras = extras.length > 0 ? ` (${extras.join(' + ')})` : '';
 
-            const obs = p.observacoes
-              ? `<br><small style="color: #fbbf24;">Obs: ${p.observacoes}</small>`
-              : '';
+        const obs = p.observacoes
+          ? `<br><small style="color: #fbbf24;">Obs: ${p.observacoes}</small>`
+          : '';
 
-            return `
+        return `
           <li style="padding: 10px; border-bottom: 1px solid #444;">
             <strong>${dataHora}</strong> — ${nome}
             <span style="color: #38bdf8;">[${tipo}]</span>
@@ -1341,94 +1347,92 @@ async function buscarPedidosDetalhados(inicio, fim) {
             ${obs}
           </li>
         `;
-          })
-          .join('');
+      })
+      .join('');
 
-        let blocoPedidos = '\n\n🧾 *PEDIDOS DETALHADOS:*\n';
-        pedidos.forEach((p) => {
-          const valor = Number(p.total || 0).toFixed(2);
-          const nome = p.cliente_nome || 'Cliente';
-          const tipo = p.tipo_entrega || 'Pedido';
-          const origemData = p.hora_local || p.criado_em || p.created_at;
-          const dataHora = formatarDataHoraLocal(origemData);
+    let blocoPedidos = '\n\n🧾 *PEDIDOS DETALHADOS:*\n';
+    pedidos.forEach((p) => {
+      const valor = Number(p.total || 0).toFixed(2);
+      const nome = p.cliente_nome || 'Cliente';
+      const tipo = p.tipo_entrega || 'Pedido';
+      const origemData = p.hora_local || p.criado_em || p.created_at;
+      const dataHora = formatarDataHoraLocal(origemData);
 
-          const extras = [];
-          if (p.farofa === 'Sim') extras.push('Farofa');
-          if (p.vinagrete === 'Sim') extras.push('Vinagrete');
-          const extraTxt = extras.length ? ` | ${extras.join(' + ')}` : '';
-          const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
+      const extras = [];
+      if (p.farofa === 'Sim') extras.push('Farofa');
+      if (p.vinagrete === 'Sim') extras.push('Vinagrete');
+      const extraTxt = extras.length ? ` | ${extras.join(' + ')}` : '';
+      const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
 
-          blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})${extraTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
-        });
+      blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})${extraTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
+    });
 
-        textoZapCompleto = `${textoZapResumo}${blocoPedidos}`;
-      } catch (erro) {
-        console.error('Erro ao carregar pedidos detalhados:', erro);
-        ul.innerHTML = '<li>Erro ao carregar pedidos.</li>';
-      }
-    }
-
-    function enviarFechamentoZap(tipo = 'resumo') {
-      const texto = tipo === 'completo' ? textoZapCompleto : textoZapResumo;
-      if (!texto) {
-        alert('Relatório ainda não carregou.');
-        return;
-      }
-
-      const msg = encodeURIComponent(texto);
-      window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
-    }
-
-    function verificarEstoqueCritico(listaProdutos) {
-      const caixa = document.getElementById('alerta-estoque');
-      const ul = document.getElementById('lista-estoque-critico');
-      if (!caixa || !ul || !Array.isArray(listaProdutos)) return;
-
-      const criticos = listaProdutos
-        .filter((p) => Number(p.estoque ?? p.quantidade ?? 99) <= 5)
-        .sort((a, b) => Number(a.estoque ?? a.quantidade ?? 0) - Number(b.estoque ?? b.quantidade ?? 0));
-
-      if (criticos.length === 0) {
-        caixa.style.display = 'none';
-        return;
-      }
-
-      let html = '';
-      criticos.forEach((p) => {
-        const qtd = Number(p.estoque ?? p.quantidade ?? 0);
-        const nome = p.nome || p.titulo || 'Produto';
-
-        if (qtd <= 0) {
-          html += `<li style="margin-bottom: 6px; color: #ff4444;">🔴 <strong>${nome}</strong> — ESGOTADO (0)</li>`;
-        } else {
-          html += `<li style="margin-bottom: 6px; color: #fbbf24;">🟡 <strong>${nome}</strong> — restam ${qtd} un.</li>`;
-        }
-      });
-
-      ul.innerHTML = html;
-      caixa.style.display = 'block';
-    }
-
-    function alternarPainelItensAdmin() {
-      const painel = document.getElementById('painel-itens-admin');
-      const botao = document.getElementById('btn-toggle-itens-admin');
-      if (!painel) return;
-
-      const estaOculto =
-        painel.style.display === 'none' ||
-        getComputedStyle(painel).display === 'none';
-
-      painel.style.display = estaOculto ? 'block' : 'none';
-
-      if (botao) {
-        botao.textContent = estaOculto
-          ? '🛒 Ocultar Ativar / Desativar Itens'
-          : '🛒 Ativar / Desativar Itens';
-      }
-    }
-
-    if (typeof configurarEventosEnderecoFrete === 'function') {
-      configurarEventosEnderecoFrete();
-    }
-
+    textoZapCompleto = `${textoZapResumo}${blocoPedidos}`;
+  } catch (erro) {
+    console.error('Erro ao carregar pedidos detalhados:', erro);
+    ul.innerHTML = '<li>Erro ao carregar pedidos.</li>';
   }
+}
+
+function enviarFechamentoZap(tipo = 'resumo') {
+  const texto = tipo === 'completo' ? textoZapCompleto : textoZapResumo;
+  if (!texto) {
+    alert('Relatório ainda não carregou.');
+    return;
+  }
+
+  const msg = encodeURIComponent(texto);
+  window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
+}
+
+function verificarEstoqueCritico(listaProdutos) {
+  const caixa = document.getElementById('alerta-estoque');
+  const ul = document.getElementById('lista-estoque-critico');
+  if (!caixa || !ul || !Array.isArray(listaProdutos)) return;
+
+  const criticos = listaProdutos
+    .filter((p) => Number(p.estoque ?? p.quantidade ?? 99) <= 5)
+    .sort((a, b) => Number(a.estoque ?? a.quantidade ?? 0) - Number(b.estoque ?? b.quantidade ?? 0));
+
+  if (criticos.length === 0) {
+    caixa.style.display = 'none';
+    return;
+  }
+
+  let html = '';
+  criticos.forEach((p) => {
+    const qtd = Number(p.estoque ?? p.quantidade ?? 0);
+    const nome = p.nome || p.titulo || 'Produto';
+
+    if (qtd <= 0) {
+      html += `<li style="margin-bottom: 6px; color: #ff4444;">🔴 <strong>${nome}</strong> — ESGOTADO (0)</li>`;
+    } else {
+      html += `<li style="margin-bottom: 6px; color: #fbbf24;">🟡 <strong>${nome}</strong> — restam ${qtd} un.</li>`;
+    }
+  });
+
+  ul.innerHTML = html;
+  caixa.style.display = 'block';
+}
+
+function alternarPainelItensAdmin() {
+  const painel = document.getElementById('painel-itens-admin');
+  const botao = document.getElementById('btn-toggle-itens-admin');
+  if (!painel) return;
+
+  const estaOculto =
+    painel.style.display === 'none' ||
+    getComputedStyle(painel).display === 'none';
+
+  painel.style.display = estaOculto ? 'block' : 'none';
+
+  if (botao) {
+    botao.textContent = estaOculto
+      ? '🛒 Ocultar Ativar / Desativar Itens'
+      : '🛒 Ativar / Desativar Itens';
+  }
+}
+
+if (typeof configurarEventosEnderecoFrete === 'function') {
+  configurarEventosEnderecoFrete();
+}
