@@ -585,14 +585,13 @@ function configurarEventosEnderecoFrete() {
   });
 }
 
-campo.addEventListener('blur', () => {
-  calcularFreteAutomatico(false);
-});
 
 
 
 
 
+
+let ultimaAssinaturaFrete = '';
 let calculandoFreteAgora = false;
 let timerDebounceFrete = null;
 
