@@ -700,6 +700,17 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
       return;
     }
 
+    if (dados.ruaPreenchida) {
+      const campoRuaEl = document.getElementById('endRua');
+      if (campoRuaEl && !campoRuaEl.value.trim()) {
+        campoRuaEl.value = dados.ruaPreenchida;
+        const ruaFinal = campoRuaEl.value.trim().toLowerCase();
+        const numeroFinal = (document.getElementById('endNumero')?.value || '').trim().toLowerCase();
+        const bairroFinal = (document.getElementById('endBairro')?.value || '').trim().toLowerCase();
+        ultimaAssinaturaFrete = `${cep}|${ruaFinal}|${numeroFinal}|${bairroFinal}`;
+      }
+    }
+
     const valorTxt = taxaDeEntrega.toFixed(2).replace('.', ',');
     const distTxt = dados.distanciaKm ?? '--';
     if (infoEl) {
