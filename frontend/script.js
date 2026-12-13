@@ -503,12 +503,8 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
     texto += `▪️ ${item.quantidade}x ${item.nome} - R$ ${valorFormatado}\n`;
   });
 
-  texto += `\n*🍽️ Acompanhamentos e Extras:*\n`;
-  texto += `Farofa: ${pacoteDeDados.farofa}\n`;
-  texto += `Vinagrete: ${pacoteDeDados.vinagrete}\n`;
-
   if (pacoteDeDados.observacoes && pacoteDeDados.observacoes.trim() !== '') {
-    texto += `*Obs:* ${pacoteDeDados.observacoes}\n`;
+    texto += `\n*Obs:* ${pacoteDeDados.observacoes}\n`;
   }
 
   texto += `\n*📊 Resumo dos Valores:*\n`;
@@ -1324,89 +1320,7 @@ async function buscarPedidosDetalhados(inicio, fim) {
   }
 }
 
-let blocoPedidos = '\n\n🧾 *PEDIDOS DETALHADOS:*\n';
-  pedidos.forEach((p) => {
-    const valor = Number(p.total || 0).toFixed(2);
-    const nome = p.cliente_nome || 'Cliente';
-    const tipo = p.tipo_entrega || 'Pedido';
-    const origemData = p.hora_local || p.criado_em || p.created_at;
-    const dataHora = formatarDataHoraLocal(origemData);
-    const itensTxt = formatarItensPedidoRelatorio(p);
-    const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
 
-    blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})\n  *Pedido:* ${itensTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
-  });
-
-async function buscarPedidosDetalhados(inicio, fim) {
-  const ul = document.getElementById('listaPedidosDetalhados');
-  if (!ul) return;
-
-  ul.innerHTML = '<li>Carregando pedidos...</li>';
-
-  try {
-    const urlPed = `${BACKEND_URL}/api/relatorios/pedidos/${ID_CLIENTE}?inicio=${inicio}&fim=${fim}`;
-    const resp = await fetch(urlPed);
-    const pedidos = await resp.json();
-
-    if (!Array.isArray(pedidos) || pedidos.length === 0) {
-      ul.innerHTML = '<li>Nenhum pedido detalhado.</li>';
-      textoZapCompleto = '';
-      return;
-    }
-
-    ul.innerHTML = pedidos
-      .map((p) => {
-        const valor = Number(p.total || 0).toFixed(2);
-        const nome = p.cliente_nome || 'Cliente';
-        const tipo = p.tipo_entrega || 'Pedido';
-        const origemData = p.hora_local || p.criado_em || p.created_at;
-        const dataHora = formatarDataHoraLocal(origemData);
-
-        const extras = [];
-        if (p.farofa === 'Sim') extras.push('Farofa');
-        if (p.vinagrete === 'Sim') extras.push('Vinagrete');
-        const txtExtras = extras.length > 0 ? ` (${extras.join(' + ')})` : '';
-
-        const obs = p.observacoes
-          ? `<br><small style="color: #fbbf24;">Obs: ${p.observacoes}</small>`
-          : '';
-
-        return `
-          <li style="padding: 10px; border-bottom: 1px solid #444;">
-            <strong>${dataHora}</strong> — ${nome}
-            <span style="color: #38bdf8;">[${tipo}]</span>
-            <strong style="float: right; color: #4ade80;">R$ ${valor}</strong>
-            <br>
-            <small style="color: #aaa;">Acompanhamentos:${txtExtras || ' Nenhum'}</small>
-            ${obs}
-          </li>
-        `;
-      })
-      .join('');
-
-    let blocoPedidos = '\n\n🧾 *PEDIDOS DETALHADOS:*\n';
-    pedidos.forEach((p) => {
-      const valor = Number(p.total || 0).toFixed(2);
-      const nome = p.cliente_nome || 'Cliente';
-      const tipo = p.tipo_entrega || 'Pedido';
-      const origemData = p.hora_local || p.criado_em || p.created_at;
-      const dataHora = formatarDataHoraLocal(origemData);
-
-      const extras = [];
-      if (p.farofa === 'Sim') extras.push('Farofa');
-      if (p.vinagrete === 'Sim') extras.push('Vinagrete');
-      const extraTxt = extras.length ? ` | ${extras.join(' + ')}` : '';
-      const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
-
-      blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})${extraTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
-    });
-
-    textoZapCompleto = `${textoZapResumo}${blocoPedidos}`;
-  } catch (erro) {
-    console.error('Erro ao carregar pedidos detalhados:', erro);
-    ul.innerHTML = '<li>Erro ao carregar pedidos.</li>';
-  }
-}
 
 function enviarFechamentoZap(tipo = 'resumo') {
   const texto = tipo === 'completo' ? textoZapCompleto : textoZapResumo;
