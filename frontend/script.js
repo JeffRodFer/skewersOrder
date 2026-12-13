@@ -543,23 +543,12 @@ function enviarMensagemWhatsApp(pedidoSalvo, pacoteDeDados, taxaDeEntrega, confi
 }
 
 
-// ===================================================
-//  FUNÇÃO PARA CALCULO DE ROTA DE ENTREGA
-// ===================================================
 
-let ultimaAssinaturaFrete = '';
-
-function resetarEstadoFrete(mensagem = '') {
-  ultimaAssinaturaFrete = '';
-  ultimoErroFrete = '';
-  taxaDeEntrega = 0;
-  dadosCliente.taxaEntrega = 0;
-  taxaCalculadaValida = false;
-
-  const infoEl = document.getElementById('infoFreteDistancia');
-  if (infoEl) {
-    infoEl.textContent = mensagem;
-  }
+function agendarCalculoFrete(forcarRecalculo = false, atrasoMs = 350) {
+  clearTimeout(timerDebounceFrete);
+  timerDebounceFrete = setTimeout(() => {
+    calcularFreteAutomatico(forcarRecalculo);
+  }, atrasoMs);
 }
 
 function configurarEventosEnderecoFrete() {
@@ -1214,6 +1203,44 @@ function formatarDataHoraLocal(valorData) {
   return `${dataStr} ${horaStr}`;
 }
 
+function formatarItensPedidoRelatorio(pedido) {
+  let listaItens =
+    pedido?.itens ??
+    pedido?.produtos ??
+    pedido?.items ??
+    pedido?.carrinho ??
+    [];
+
+  if (typeof listaItens === 'string') {
+    try {
+      listaItens = JSON.parse(listaItens);
+    } catch {
+      return listaItens.trim() || 'Itens não informados';
+    }
+  }
+
+  if (!Array.isArray(listaItens) || listaItens.length === 0) {
+    return (
+      pedido?.resumo_itens ||
+      pedido?.descricao ||
+      'Itens não informados'
+    );
+  }
+
+  return listaItens
+    .map((item) => {
+      const qtd = item?.quantidade ?? item?.qtd ?? item?.qtde ?? 1;
+      const nome =
+        item?.nome ??
+        item?.produto ??
+        item?.titulo ??
+        item?.sabor ??
+        'Item';
+      return `${qtd}x ${nome}`;
+    })
+    .join(', ');
+}
+
 async function buscarPedidosDetalhados(inicio, fim) {
   const ul = document.getElementById('listaPedidosDetalhados');
   if (!ul) return;
@@ -1238,11 +1265,7 @@ async function buscarPedidosDetalhados(inicio, fim) {
         const tipo = p.tipo_entrega || 'Pedido';
         const origemData = p.hora_local || p.criado_em || p.created_at;
         const dataHora = formatarDataHoraLocal(origemData);
-
-        const extras = [];
-        if (p.farofa === 'Sim') extras.push('Farofa');
-        if (p.vinagrete === 'Sim') extras.push('Vinagrete');
-        const txtExtras = extras.length > 0 ? ` (${extras.join(' + ')})` : '';
+        const itensTxt = formatarItensPedidoRelatorio(p);
 
         const obs = p.observacoes
           ? `<br><small style="color: #fbbf24;">Obs: ${p.observacoes}</small>`
@@ -1254,7 +1277,7 @@ async function buscarPedidosDetalhados(inicio, fim) {
             <span style="color: #38bdf8;">[${tipo}]</span>
             <strong style="float: right; color: #4ade80;">R$ ${valor}</strong>
             <br>
-            <small style="color: #aaa;">Acompanhamentos:${txtExtras || ' Nenhum'}</small>
+            <small style="color: #e2e8f0;">Pedido: ${itensTxt}</small>
             ${obs}
           </li>
         `;
@@ -1268,82 +1291,144 @@ async function buscarPedidosDetalhados(inicio, fim) {
       const tipo = p.tipo_entrega || 'Pedido';
       const origemData = p.hora_local || p.criado_em || p.created_at;
       const dataHora = formatarDataHoraLocal(origemData);
-
-      const extras = [];
-      if (p.farofa === 'Sim') extras.push('Farofa');
-      if (p.vinagrete === 'Sim') extras.push('Vinagrete');
-      const extraTxt = extras.length ? ` | ${extras.join(' + ')}` : '';
+      const itensTxt = formatarItensPedidoRelatorio(p);
       const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
 
-      blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})${extraTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
+      blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})\n  *Pedido:* ${itensTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
     });
 
-    textoZapCompleto = `${textoZapResumo}${blocoPedidos}`;
-  } catch (erro) {
-    console.error('Erro ao carregar pedidos detalhados:', erro);
-    ul.innerHTML = '<li>Erro ao carregar pedidos.</li>';
-  }
-}
+    async function buscarPedidosDetalhados(inicio, fim) {
+      const ul = document.getElementById('listaPedidosDetalhados');
+      if (!ul) return;
 
-function enviarFechamentoZap(tipo = 'resumo') {
-  const texto = tipo === 'completo' ? textoZapCompleto : textoZapResumo;
-  if (!texto) {
-    alert('Relatório ainda não carregou.');
-    return;
-  }
+      ul.innerHTML = '<li>Carregando pedidos...</li>';
 
-  const msg = encodeURIComponent(texto);
-  window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
-}
+      try {
+        const urlPed = `${BACKEND_URL}/api/relatorios/pedidos/${ID_CLIENTE}?inicio=${inicio}&fim=${fim}`;
+        const resp = await fetch(urlPed);
+        const pedidos = await resp.json();
 
-function verificarEstoqueCritico(listaProdutos) {
-  const caixa = document.getElementById('alerta-estoque');
-  const ul = document.getElementById('lista-estoque-critico');
-  if (!caixa || !ul || !Array.isArray(listaProdutos)) return;
+        if (!Array.isArray(pedidos) || pedidos.length === 0) {
+          ul.innerHTML = '<li>Nenhum pedido detalhado.</li>';
+          textoZapCompleto = '';
+          return;
+        }
 
-  const criticos = listaProdutos
-    .filter((p) => Number(p.estoque ?? p.quantidade ?? 99) <= 5)
-    .sort((a, b) => Number(a.estoque ?? a.quantidade ?? 0) - Number(b.estoque ?? b.quantidade ?? 0));
+        ul.innerHTML = pedidos
+          .map((p) => {
+            const valor = Number(p.total || 0).toFixed(2);
+            const nome = p.cliente_nome || 'Cliente';
+            const tipo = p.tipo_entrega || 'Pedido';
+            const origemData = p.hora_local || p.criado_em || p.created_at;
+            const dataHora = formatarDataHoraLocal(origemData);
 
-  if (criticos.length === 0) {
-    caixa.style.display = 'none';
-    return;
-  }
+            const extras = [];
+            if (p.farofa === 'Sim') extras.push('Farofa');
+            if (p.vinagrete === 'Sim') extras.push('Vinagrete');
+            const txtExtras = extras.length > 0 ? ` (${extras.join(' + ')})` : '';
 
-  let html = '';
-  criticos.forEach((p) => {
-    const qtd = Number(p.estoque ?? p.quantidade ?? 0);
-    const nome = p.nome || p.titulo || 'Produto';
+            const obs = p.observacoes
+              ? `<br><small style="color: #fbbf24;">Obs: ${p.observacoes}</small>`
+              : '';
 
-    if (qtd <= 0) {
-      html += `<li style="margin-bottom: 6px; color: #ff4444;">🔴 <strong>${nome}</strong> — ESGOTADO (0)</li>`;
-    } else {
-      html += `<li style="margin-bottom: 6px; color: #fbbf24;">🟡 <strong>${nome}</strong> — restam ${qtd} un.</li>`;
+            return `
+          <li style="padding: 10px; border-bottom: 1px solid #444;">
+            <strong>${dataHora}</strong> — ${nome}
+            <span style="color: #38bdf8;">[${tipo}]</span>
+            <strong style="float: right; color: #4ade80;">R$ ${valor}</strong>
+            <br>
+            <small style="color: #aaa;">Acompanhamentos:${txtExtras || ' Nenhum'}</small>
+            ${obs}
+          </li>
+        `;
+          })
+          .join('');
+
+        let blocoPedidos = '\n\n🧾 *PEDIDOS DETALHADOS:*\n';
+        pedidos.forEach((p) => {
+          const valor = Number(p.total || 0).toFixed(2);
+          const nome = p.cliente_nome || 'Cliente';
+          const tipo = p.tipo_entrega || 'Pedido';
+          const origemData = p.hora_local || p.criado_em || p.created_at;
+          const dataHora = formatarDataHoraLocal(origemData);
+
+          const extras = [];
+          if (p.farofa === 'Sim') extras.push('Farofa');
+          if (p.vinagrete === 'Sim') extras.push('Vinagrete');
+          const extraTxt = extras.length ? ` | ${extras.join(' + ')}` : '';
+          const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
+
+          blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})${extraTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
+        });
+
+        textoZapCompleto = `${textoZapResumo}${blocoPedidos}`;
+      } catch (erro) {
+        console.error('Erro ao carregar pedidos detalhados:', erro);
+        ul.innerHTML = '<li>Erro ao carregar pedidos.</li>';
+      }
     }
-  });
 
-  ul.innerHTML = html;
-  caixa.style.display = 'block';
-}
+    function enviarFechamentoZap(tipo = 'resumo') {
+      const texto = tipo === 'completo' ? textoZapCompleto : textoZapResumo;
+      if (!texto) {
+        alert('Relatório ainda não carregou.');
+        return;
+      }
 
-function alternarPainelItensAdmin() {
-  const painel = document.getElementById('painel-itens-admin');
-  const botao = document.getElementById('btn-toggle-itens-admin');
-  if (!painel) return;
+      const msg = encodeURIComponent(texto);
+      window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
+    }
 
-  const estaOculto =
-    painel.style.display === 'none' ||
-    getComputedStyle(painel).display === 'none';
+    function verificarEstoqueCritico(listaProdutos) {
+      const caixa = document.getElementById('alerta-estoque');
+      const ul = document.getElementById('lista-estoque-critico');
+      if (!caixa || !ul || !Array.isArray(listaProdutos)) return;
 
-  painel.style.display = estaOculto ? 'block' : 'none';
+      const criticos = listaProdutos
+        .filter((p) => Number(p.estoque ?? p.quantidade ?? 99) <= 5)
+        .sort((a, b) => Number(a.estoque ?? a.quantidade ?? 0) - Number(b.estoque ?? b.quantidade ?? 0));
 
-  if (botao) {
-    botao.textContent = estaOculto
-      ? '🛒 Ocultar Ativar / Desativar Itens'
-      : '🛒 Ativar / Desativar Itens';
+      if (criticos.length === 0) {
+        caixa.style.display = 'none';
+        return;
+      }
+
+      let html = '';
+      criticos.forEach((p) => {
+        const qtd = Number(p.estoque ?? p.quantidade ?? 0);
+        const nome = p.nome || p.titulo || 'Produto';
+
+        if (qtd <= 0) {
+          html += `<li style="margin-bottom: 6px; color: #ff4444;">🔴 <strong>${nome}</strong> — ESGOTADO (0)</li>`;
+        } else {
+          html += `<li style="margin-bottom: 6px; color: #fbbf24;">🟡 <strong>${nome}</strong> — restam ${qtd} un.</li>`;
+        }
+      });
+
+      ul.innerHTML = html;
+      caixa.style.display = 'block';
+    }
+
+    function alternarPainelItensAdmin() {
+      const painel = document.getElementById('painel-itens-admin');
+      const botao = document.getElementById('btn-toggle-itens-admin');
+      if (!painel) return;
+
+      const estaOculto =
+        painel.style.display === 'none' ||
+        getComputedStyle(painel).display === 'none';
+
+      painel.style.display = estaOculto ? 'block' : 'none';
+
+      if (botao) {
+        botao.textContent = estaOculto
+          ? '🛒 Ocultar Ativar / Desativar Itens'
+          : '🛒 Ativar / Desativar Itens';
+      }
+    }
+
+    if (typeof configurarEventosEnderecoFrete === 'function') {
+      configurarEventosEnderecoFrete();
+    }
+
   }
-}
-
-if (typeof configurarEventosEnderecoFrete === 'function') {
-  configurarEventosEnderecoFrete();
-}
