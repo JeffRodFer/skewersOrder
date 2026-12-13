@@ -241,16 +241,24 @@ async function abrirResumo() {
   const tipoCli = String(dadosCliente.tipo || '').toLowerCase().trim();
   const ehEntrega = tipoCli === 'entregar' || tipoCli === 'entrega';
 
-  // Recalcula se for entrega e ainda não tiver taxa válida ou estiver zerada
-  if (ehEntrega && (!taxaCalculadaValida || Number(taxaDeEntrega || 0) <= 0)) {
-    await calcularFreteAutomatico();
-  }
-
-  const taxaVerificada = ehEntrega
+  let taxaVerificada = ehEntrega
     ? Number(taxaDeEntrega || dadosCliente.taxaEntrega || 0)
     : 0;
 
-  // TRAVA: Bloqueia abrir o resumo se for entrega e o frete não foi validado
+  // Recalcula forçando se for entrega e ainda não tiver taxa válida (> 0)
+  if (ehEntrega && (!taxaCalculadaValida || taxaVerificada <= 0)) {
+    await calcularFreteAutomatico(true);
+    taxaVerificada = Number(taxaDeEntrega || dadosCliente.taxaEntrega || 0);
+  }
+
+  // Se já existe taxa numérica positiva para entrega, sincroniza o estado válido
+  if (ehEntrega && Number.isFinite(taxaVerificada) && taxaVerificada > 0) {
+    taxaDeEntrega = taxaVerificada;
+    dadosCliente.taxaEntrega = taxaVerificada;
+    taxaCalculadaValida = true;
+  }
+
+  // TRAVA: Bloqueia abrir o resumo se for entrega e não houver taxa válida (> 0)
   if (ehEntrega && (!taxaCalculadaValida || taxaVerificada <= 0)) {
     alert(
       'Não foi possível calcular a taxa de entrega para este endereço.\n\n' +
