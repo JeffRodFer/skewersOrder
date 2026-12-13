@@ -600,6 +600,7 @@ function configurarEventosEnderecoFrete() {
 
 
 let ultimaAssinaturaFrete = '';
+let assinaturaFreteConcluida = '';
 let calculandoFreteAgora = false;
 let timerDebounceFrete = null;
 
@@ -1324,17 +1325,17 @@ async function buscarPedidosDetalhados(inicio, fim) {
 }
 
 let blocoPedidos = '\n\n🧾 *PEDIDOS DETALHADOS:*\n';
-pedidos.forEach((p) => {
-  const valor = Number(p.total || 0).toFixed(2);
-  const nome = p.cliente_nome || 'Cliente';
-  const tipo = p.tipo_entrega || 'Pedido';
-  const origemData = p.hora_local || p.criado_em || p.created_at;
-  const dataHora = formatarDataHoraLocal(origemData);
-  const itensTxt = formatarItensPedidoRelatorio(p);
-  const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
+  pedidos.forEach((p) => {
+    const valor = Number(p.total || 0).toFixed(2);
+    const nome = p.cliente_nome || 'Cliente';
+    const tipo = p.tipo_entrega || 'Pedido';
+    const origemData = p.hora_local || p.criado_em || p.created_at;
+    const dataHora = formatarDataHoraLocal(origemData);
+    const itensTxt = formatarItensPedidoRelatorio(p);
+    const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
 
-  blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})\n  *Pedido:* ${itensTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
-});
+    blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})\n  *Pedido:* ${itensTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
+  });
 
 async function buscarPedidosDetalhados(inicio, fim) {
   const ul = document.getElementById('listaPedidosDetalhados');
