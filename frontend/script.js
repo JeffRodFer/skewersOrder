@@ -1219,41 +1219,60 @@ function formatarDataHoraLocal(valorData) {
 }
 
 function formatarItensPedidoRelatorio(pedido) {
-  let listaItens =
-    pedido?.itens ??
-    pedido?.produtos ??
-    pedido?.items ??
-    pedido?.carrinho ??
-    [];
+  if (!pedido || typeof pedido !== 'object') return 'Itens não informados';
 
-  if (typeof listaItens === 'string') {
+  let bruto =
+    pedido.itens ??
+    pedido.produtos ??
+    pedido.itens_pedido ??
+    pedido.itensJson ??
+    pedido.itens_json ??
+    pedido.carrinho ??
+    pedido.resumo_itens ??
+    pedido.descricao_itens ??
+    pedido.resumo ??
+    '';
+
+  if (typeof bruto === 'string') {
+    const limpo = bruto.trim();
+    if (!limpo) return 'Itens não informados';
     try {
-      listaItens = JSON.parse(listaItens);
+      const parsed = JSON.parse(limpo);
+      bruto = parsed;
     } catch {
-      return listaItens.trim() || 'Itens não informados';
+      return limpo;
     }
   }
 
-  if (!Array.isArray(listaItens) || listaItens.length === 0) {
-    return (
-      pedido?.resumo_itens ||
-      pedido?.descricao ||
-      'Itens não informados'
-    );
+  if (Array.isArray(bruto)) {
+    const partes = bruto
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        if (!item || typeof item !== 'object') return '';
+        const nome = item.nome || item.produto || item.titulo || item.descricao || 'Item';
+        const qtd = Number(item.quantidade ?? item.qtd ?? 1);
+        return qtd > 1 ? `${qtd}x ${nome}` : `${qtd}x ${nome}`;
+      })
+      .filter(Boolean);
+
+    return partes.length > 0 ? partes.join(', ') : 'Itens não informados';
   }
 
-  return listaItens
-    .map((item) => {
-      const qtd = item?.quantidade ?? item?.qtd ?? item?.qtde ?? 1;
-      const nome =
-        item?.nome ??
-        item?.produto ??
-        item?.titulo ??
-        item?.sabor ??
-        'Item';
-      return `${qtd}x ${nome}`;
-    })
-    .join(', ');
+  if (bruto && typeof bruto === 'object') {
+    const entries = Object.entries(bruto).filter(([, v]) => Number(v) > 0);
+    if (entries.length > 0) {
+      return entries.map(([nome, qtd]) => `${qtd}x ${nome}`).join(', ');
+    }
+  }
+
+  return 'Itens não informados';
+}
+
+function obterComplementosPedido(pedido) {
+  const compl = [];
+  if (pedido?.farofa === 'Sim' || pedido?.farofa === true) compl.push('Farofa');
+  if (pedido?.vinagrete === 'Sim' || pedido?.vinagrete === true) compl.push('Vinagrete');
+  return compl;
 }
 
 async function buscarPedidosDetalhados(inicio, fim) {
@@ -1281,6 +1300,8 @@ async function buscarPedidosDetalhados(inicio, fim) {
         const origemData = p.hora_local || p.criado_em || p.created_at;
         const dataHora = formatarDataHoraLocal(origemData);
         const itensTxt = formatarItensPedidoRelatorio(p);
+        const complLista = obterComplementosPedido(p);
+        const complTxt = complLista.length > 0 ? complLista.join(' + ') : 'Nenhum';
 
         const obs = p.observacoes
           ? `<br><small style="color: #fbbf24;">Obs: ${p.observacoes}</small>`
@@ -1292,7 +1313,9 @@ async function buscarPedidosDetalhados(inicio, fim) {
             <span style="color: #38bdf8;">[${tipo}]</span>
             <strong style="float: right; color: #4ade80;">R$ ${valor}</strong>
             <br>
-            <small style="color: #e2e8f0;">Pedido: ${itensTxt}</small>
+            <small style="color: #e2e8f0;">Itens: ${itensTxt}</small>
+            <br>
+            <small style="color: #cbd5e1;">Complementos: ${complTxt}</small>
             ${obs}
           </li>
         `;
@@ -1307,9 +1330,12 @@ async function buscarPedidosDetalhados(inicio, fim) {
       const origemData = p.hora_local || p.criado_em || p.created_at;
       const dataHora = formatarDataHoraLocal(origemData);
       const itensTxt = formatarItensPedidoRelatorio(p);
-      const obsTxt = p.observacoes ? `\n   _Obs: ${p.observacoes}_` : '';
+      const complLista = obterComplementosPedido(p);
+      const complLinha =
+        complLista.length > 0 ? `\n  *Complementos:* ${complLista.join(' + ')}` : '';
+      const obsTxt = p.observacoes ? `\n  _Obs: ${p.observacoes}_` : '';
 
-      blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})\n  *Pedido:* ${itensTxt}\n  *Valor:* R$ ${valor}${obsTxt}`;
+      blocoPedidos += `\n• *${dataHora}* — ${nome} (${tipo})\n  *Itens:* ${itensTxt}${complLinha}\n  *Valor:* R$ ${valor}${obsTxt}`;
     });
 
     textoZapCompleto = `${textoZapResumo || ''}${blocoPedidos}`;
