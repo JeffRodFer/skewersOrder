@@ -231,6 +231,25 @@ async function salvarCadastro() {
   alert('Cadastro salvo! Escolha os seus espetinhos.');
 }
 
+
+function resetarEstadoFrete(mensagem = '') {
+  ultimaAssinaturaFrete = '';
+  if (typeof assinaturaFreteConcluida !== 'undefined') {
+    assinaturaFreteConcluida = '';
+  }
+  taxaDeEntrega = 0;
+  if (typeof dadosCliente === 'object' && dadosCliente) {
+    dadosCliente.taxaEntrega = 0;
+  }
+  taxaCalculadaValida = false;
+  ultimoErroFrete = '';
+
+  const infoEl = document.getElementById('infoFreteDistancia');
+  if (infoEl) {
+    infoEl.textContent = mensagem;
+  }
+}
+
 async function abrirResumo() {
   if (!dadosCliente.nome) {
     alert('Clique em INICIAR PEDIDO primeiro para se identificar.');
