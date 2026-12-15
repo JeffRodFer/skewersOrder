@@ -602,7 +602,8 @@ function configurarEventosEnderecoFrete() {
   ].filter(Boolean);
 
   camposEndereco.forEach((campo) => {
-    // Remove eventual onblur inline para evitar chamada dupla
+    if (campo.dataset.freteEventosConfigurados === '1') return;
+    campo.dataset.freteEventosConfigurados = '1';
     campo.onblur = null;
 
     campo.addEventListener('input', () => {
@@ -694,8 +695,7 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
 
   const assinaturaAtual = `${cep}|${rua.toLowerCase()}|${numero.toLowerCase()}|${bairro.toLowerCase()}`;
 
-  // Impede tréplica: se já está calculando o mesmo endereço ou já calculou, sai na hora
-  if (calculandoFreteAgora && assinaturaAtual === ultimaAssinaturaFrete) {
+  if (calculandoFreteAgora) {
     return;
   }
 
@@ -728,6 +728,7 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
 
     const dados = await resp.json();
     console.log('Resposta /api/calcular-entrega:', dados);
+    console.trace('Origem frete');
 
     if (!resp.ok) {
       taxaDeEntrega = 0;
