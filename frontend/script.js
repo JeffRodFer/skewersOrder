@@ -630,10 +630,12 @@ function configurarEventosEnderecoFrete() {
       const assinaturaBlur = `${cepLimpo}|${ruaAtual}|${numAtual}|${bairroAtual}`;
 
       if (calculandoFreteAgora) return;
+      if (cepLimpo.length !== 8 && !ruaAtual) return;
       if (
         assinaturaFreteConcluida &&
         assinaturaFreteConcluida === assinaturaBlur &&
-        taxaCalculadaValida
+        taxaCalculadaValida &&
+        Number(taxaDeEntrega) > 0
       ) {
         return;
       }
@@ -716,8 +718,10 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
 
   if (
     !forcarRecalculo &&
+    assinaturaFreteConcluida &&
     assinaturaAtual === assinaturaFreteConcluida &&
-    taxaCalculadaValida
+    taxaCalculadaValida &&
+    Number(taxaDeEntrega) > 0
   ) {
     return;
   }
