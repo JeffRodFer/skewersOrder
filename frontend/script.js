@@ -1296,6 +1296,61 @@ function formatarDataHoraLocal(valorData) {
   return `${dataStr} ${horaStr}`;
 }
 
+
+
+function parsePossivelJson(valor) {
+  if (typeof valor !== 'string') return valor;
+  const limpo = valor.trim();
+  if (!limpo) return '';
+  if (
+    (limpo.startsWith('[') && limpo.endsWith(']')) ||
+    (limpo.startsWith('{') && limpo.endsWith('}'))
+  ) {
+    try {
+      return JSON.parse(limpo);
+    } catch (_) {
+      return limpo;
+    }
+  }
+  return limpo;
+}
+
+function formatarComplementosPedido(pedido) {
+  const flags = [];
+  const raw =
+    pedido?.complementos ??
+    pedido?.acompanhamentos ??
+    pedido?.observacoes ??
+    pedido?.obs ??
+    pedido;
+
+  const texto =
+    typeof raw === 'string'
+      ? raw.toLowerCase()
+      : JSON.stringify(raw || {}).toLowerCase();
+
+  const temFarofa =
+    Boolean(pedido?.farofa) ||
+    Boolean(pedido?.comFarofa) ||
+    Boolean(pedido?.com_farofa) ||
+    texto.includes('farofa');
+
+  const temVinagrete =
+    Boolean(pedido?.vinagrete) ||
+    Boolean(pedido?.comVinagrete) ||
+    Boolean(pedido?.com_vinagrete) ||
+    texto.includes('vinagrete');
+
+  if (temFarofa) flags.push('Farofa');
+  if (temVinagrete) flags.push('Vinagrete');
+
+  return flags.length > 0 ? ` (${flags.join(' + ')})` : '';
+}
+
+function formatarItensPedidoRelatorio(pedidoOuItens) {
+  // ... restante da função formatarItensPedidoRelatorio ...
+}
+
 function formatarItensPedidoRelatorio(pedido) {
   if (!pedido || typeof pedido !== 'object') return 'Itens não informados';
 
