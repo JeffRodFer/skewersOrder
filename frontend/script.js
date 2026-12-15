@@ -623,6 +623,21 @@ function configurarEventosEnderecoFrete() {
     });
 
     campo.addEventListener('blur', () => {
+      const cepLimpo = (campoCep?.value || '').replace(/\D/g, '');
+      const ruaAtual = (campoRua?.value || '').trim().toLowerCase();
+      const numAtual = (document.getElementById('endNumero')?.value || '').trim().toLowerCase();
+      const bairroAtual = (document.getElementById('endBairro')?.value || '').trim().toLowerCase();
+      const assinaturaBlur = `${cepLimpo}|${ruaAtual}|${numAtual}|${bairroAtual}`;
+
+      if (calculandoFreteAgora) return;
+      if (
+        assinaturaFreteConcluida &&
+        assinaturaFreteConcluida === assinaturaBlur &&
+        taxaCalculadaValida
+      ) {
+        return;
+      }
+
       agendarCalculoFrete(false, 300);
     });
   });
