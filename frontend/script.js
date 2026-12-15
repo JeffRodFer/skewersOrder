@@ -1347,12 +1347,12 @@ function formatarComplementosPedido(pedido) {
   return flags.length > 0 ? ` (${flags.join(' + ')})` : '';
 }
 
-function formatarItensPedidoRelatorio(pedidoOuItens) {
-  // ... restante da função formatarItensPedidoRelatorio ...
-}
+
 
 function formatarItensPedidoRelatorio(pedido) {
   if (!pedido || typeof pedido !== 'object') return 'Itens não informados';
+
+  console.log('Pedido no relatório:', pedido);
 
   let bruto =
     pedido.itens ??
