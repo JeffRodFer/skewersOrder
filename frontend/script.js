@@ -1353,6 +1353,7 @@ function formatarItensPedidoRelatorio(pedido) {
   if (!pedido || typeof pedido !== 'object') return 'Itens não informados';
 
   console.log('Pedido no relatório:', pedido);
+  console.log('ESTRUTURA DO PEDIDO:', Object.keys(pedido), pedido);
 
   let bruto =
     pedido.itens ??
