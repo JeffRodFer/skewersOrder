@@ -481,7 +481,7 @@ async function finalizarPedido() {
     }
 
     const pedidoSalvo = await resposta.json();
-    console.log('Pedido salvo no banco. ID/UUID:', pedidoSalvo.id);
+
 
     let configLoja = {};
     try {
@@ -746,8 +746,7 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
     });
 
     const dados = await resp.json();
-    console.log('Resposta /api/calcular-entrega:', dados);
-    console.trace('Origem frete');
+    
 
     if (!resp.ok) {
       taxaDeEntrega = 0;
@@ -1352,8 +1351,6 @@ function formatarComplementosPedido(pedido) {
 function formatarItensPedidoRelatorio(pedido) {
   if (!pedido || typeof pedido !== 'object') return 'Itens não informados';
 
-  console.log('Pedido no relatório:', pedido);
-  console.log('ESTRUTURA DO PEDIDO:', Object.keys(pedido), pedido);
 
   let bruto =
     pedido.itens ??
