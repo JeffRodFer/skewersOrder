@@ -660,9 +660,6 @@ function agendarCalculoFrete(forcarRecalculo = false, delayMs = 300) {
 
 
 
-
-
-
 let ultimaAssinaturaFrete = '';
 let assinaturaFreteConcluida = '';
 let calculandoFreteAgora = false;
@@ -746,7 +743,7 @@ async function calcularFreteAutomatico(forcarRecalculo = false) {
     });
 
     const dados = await resp.json();
-    
+
 
     if (!resp.ok) {
       taxaDeEntrega = 0;
@@ -1314,6 +1311,29 @@ function parsePossivelJson(valor) {
   return limpo;
 }
 
+function flagAtiva(valor) {
+  if (valor === true || valor === 1) return true;
+  if (typeof valor === 'string') {
+    const v = valor.trim().toLowerCase();
+    return v === 'sim' || v === 'true' || v === '1';
+  }
+  return false;
+}
+
+function formatarComplementosPedido(pedido) {
+  const flags = [];
+
+  if (flagAtiva(pedido?.farofa) || flagAtiva(pedido?.comFarofa) || flagAtiva(pedido?.com_farofa)) {
+    flags.push('Farofa');
+  }
+
+  if (flagAtiva(pedido?.vinagrete) || flagAtiva(pedido?.comVinagrete) || flagAtiva(pedido?.com_vinagrete)) {
+    flags.push('Vinagrete');
+  }
+
+  return flags.length > 0 ? ` (${flags.join(' + ')})` : '';
+}
+
 function formatarComplementosPedido(pedido) {
   const flags = [];
   const raw =
@@ -1399,10 +1419,33 @@ function formatarItensPedidoRelatorio(pedido) {
   return 'Itens não informados';
 }
 
+let ultimosPedidosRelatorio = [];
+let dataInicioRelatorio = '';
+let dataFimRelatorio = '';
+
+
+function flagAtiva(valor) {
+  if (valor === true || valor === 1) return true;
+  if (typeof valor === 'string') {
+    const v = valor.trim().toLowerCase();
+    return v === 'sim' || v === 'true' || v === '1';
+  }
+  return false;
+}
+
 function obterComplementosPedido(pedido) {
   const compl = [];
-  if (pedido?.farofa === 'Sim' || pedido?.farofa === true) compl.push('Farofa');
-  if (pedido?.vinagrete === 'Sim' || pedido?.vinagrete === true) compl.push('Vinagrete');
+  const temFarofa =
+    flagAtiva(pedido?.farofa) ||
+    flagAtiva(pedido?.comFarofa) ||
+    flagAtiva(pedido?.com_farofa);
+  const temVinagrete =
+    flagAtiva(pedido?.vinagrete) ||
+    flagAtiva(pedido?.comVinagrete) ||
+    flagAtiva(pedido?.com_vinagrete);
+
+  if (temFarofa) compl.push('Farofa');
+  if (temVinagrete) compl.push('Vinagrete');
   return compl;
 }
 
@@ -1422,6 +1465,10 @@ async function buscarPedidosDetalhados(inicio, fim) {
       textoZapCompleto = '';
       return;
     }
+
+    ultimosPedidosRelatorio = pedidos;
+    dataInicioRelatorio = inicio;
+    dataFimRelatorio = fim;
 
     ul.innerHTML = pedidos
       .map((p) => {
@@ -1477,6 +1524,83 @@ async function buscarPedidosDetalhados(inicio, fim) {
   }
 }
 
+async function enviarRelatorio(canal) {
+  const texto =
+    typeof montarTextoRelatorio === 'function'
+      ? montarTextoRelatorio(
+        ultimosPedidosRelatorio,
+        dataInicioRelatorio,
+        dataFimRelatorio
+      )
+      : textoZapCompleto;
+
+  if (!texto || !texto.trim()) {
+    alert('Carregue o relatório antes de enviar.');
+    return;
+  }
+
+  if (canal === 'whatsapp') {
+    const url = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+
+  if (canal === 'email') {
+    const inputEmail = document.getElementById('emailRelatorio');
+    const emailDestino = inputEmail ? inputEmail.value.trim() : '';
+
+    if (!emailDestino) {
+      alert('Informe o e-mail de destino.');
+      return;
+    }
+
+    try {
+      const resp = await fetch(`${BACKEND_URL}/api/relatorios/enviar-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tenantId: ID_CLIENTE,
+          inicio: dataInicioRelatorio,
+          fim: dataFimRelatorio,
+          emailDestino,
+          textoRelatorio: texto
+        })
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        alert(data.erro || 'Falha ao enviar e-mail.');
+        return;
+      }
+      alert(data.mensagem || 'Relatório enviado por e-mail!');
+    } catch (err) {
+      console.error('Erro ao enviar e-mail:', err);
+      alert('Erro de rede ao enviar o e-mail.');
+    }
+  }
+}
+
+function montarTextoRelatorio(pedidos, inicio, fim) {
+  if (typeof textoZapCompleto === 'string' && textoZapCompleto.trim()) {
+    return textoZapCompleto;
+  }
+
+  const lista = Array.isArray(pedidos) ? pedidos : [];
+  const cabecalho =
+    inicio || fim ? `Relatório (${inicio || ''} a ${fim || ''})\n` : 'Relatório\n';
+
+  const linhas = lista.map((p) => {
+    const nome = p.cliente_nome || 'Cliente';
+    const valor = Number(p.total || 0).toFixed(2);
+    const itens =
+      typeof formatarItensPedidoRelatorio === 'function'
+        ? formatarItensPedidoRelatorio(p)
+        : 'Itens não informados';
+    return `• ${nome} — ${itens} (R$ ${valor})`;
+  });
+
+  return `${cabecalho}${linhas.join('\n')}`;
+}
 
 
 function enviarFechamentoZap(tipo = 'resumo') {
