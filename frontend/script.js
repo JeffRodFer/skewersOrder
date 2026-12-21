@@ -1554,10 +1554,24 @@ async function enviarRelatorio(canal) {
       return;
     }
 
+    // Ajuste a chave se o login salvar com outro nome (ex.: 'token' ou 'jwt')
+    const token =
+      localStorage.getItem('adminToken') ||
+      localStorage.getItem('token') ||
+      '';
+
+    if (!token) {
+      alert('Sessão expirada. Faça login novamente.');
+      return;
+    }
+
     try {
       const resp = await fetch(`${BACKEND_URL}/api/relatorios/enviar-email`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
         body: JSON.stringify({
           tenantId: ID_CLIENTE,
           inicio: dataInicioRelatorio,
@@ -1568,10 +1582,17 @@ async function enviarRelatorio(canal) {
       });
 
       const data = await resp.json().catch(() => ({}));
+
+      if (resp.status === 401 || resp.status === 403) {
+        alert(data.erro || 'Sessão inválida ou expirada. Faça login de novo.');
+        return;
+      }
+
       if (!resp.ok) {
         alert(data.erro || 'Falha ao enviar e-mail.');
         return;
       }
+
       alert(data.mensagem || 'Relatório enviado por e-mail!');
     } catch (err) {
       console.error('Erro ao enviar e-mail:', err);
