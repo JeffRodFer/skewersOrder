@@ -819,6 +819,18 @@ async function loginAdmin(event) {
     const resultado = await resposta.json().catch(() => ({}));
 
     if (resposta.ok) {
+      const token =
+        resultado.token ||
+        resultado.accessToken ||
+        resultado.jwt ||
+        '';
+
+      if (token) {
+        localStorage.setItem('adminToken', token);
+      } else {
+        console.warn('Login OK, mas nenhum token veio no JSON:', resultado);
+      }
+
       alert('Acesso Liberado, Chefe!');
       chefeLogado = true;
       credenciaisAdmin.user = userDigitado;
