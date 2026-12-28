@@ -1,6 +1,6 @@
 # Sistema de Cardápio Digital, Pedidos e Relatórios (Multi-Tenant)
 
-Plataforma web multi-tenant para restaurantes e espetinhos, com cardápio digital, fluxo de pedidos integrado ao **WhatsApp**, controle de estoque crítico e painel de relatórios com envio por **WhatsApp** ou **E-mail**.
+Plataforma web multi-tenant para restaurantes e espetinhos, com cardápio digital, fluxo de pedidos integrado ao **WhatsApp**, controle de estoque crítico, autenticação JWT no painel administrativo e relatórios por **WhatsApp** ou **E-mail**.
 
 ## Funcionalidades
 
@@ -12,7 +12,9 @@ Plataforma web multi-tenant para restaurantes e espetinhos, com cardápio digita
 - **Campo de observações** com limite de **90 caracteres**.
 - **Finalização integrada ao WhatsApp** com resumo estruturado do pedido e suporte a chave Pix configurável.
 
-### Painel / Lojista (Relatórios e Gestão)
+### Painel / Lojista (Relatórios, Gestão e Segurança)
+- **Autenticação administrativa:** login em `POST /admin/login` com verificação de `ADMIN_USER` e hash `bcrypt` em `ADMIN_PASS_HASH`, emitindo JWT assinado com `JWT_SECRET` (validade de 12h).
+- **Proteção de rotas:** rotas administrativas (como envio de relatórios por e-mail) protegidas pelo middleware `exigirAdmin`.
 - **Consulta de pedidos detalhados por período** (`inicio` e `fim`) filtrados por loja (`ID_CLIENTE`).
 - **Formatação resiliente de itens:** `formatarItensPedidoRelatorio` aceita arrays, objetos de quantidades e strings JSON (com fallback para `'Itens não informados'`).
 - **Normalização de complementos:** `flagAtiva` + `obterComplementosPedido` tratam valores como `true`, `1`, `'sim'`, `'true'`, `'1'` sem falsos positivos.
@@ -23,14 +25,15 @@ Plataforma web multi-tenant para restaurantes e espetinhos, com cardápio digita
 ## Stack Tecnológica
 
 - **Front-end:** HTML5, CSS3, JavaScript (deploy na **Vercel**)
-- **Back-end:** Node.js + Express (deploy no **Render**)
+- **Back-end:** Node.js + Express (deploy na **Vercel**, ex.: `skewers-order-backend`)
 - **Banco de Dados:** PostgreSQL (**Neon**)
-- **E-mail transacional:** **Resend** (`RESEND_API_KEY`)
+- **Autenticação:** JWT (`jsonwebtoken`) + hash de senha (`bcrypt`)
+- **E-mail transacional:** **Resend** (`RESEND_API_KEY`, `RESEND_FROM`)
 - **Mensageria:** Integração via link/API do **WhatsApp** (`wa.me`)
 
-## Estrutura Principal (Front-end)
+## Estrutura Principal (Front-end e Back-end)
 
-- `script.js`
+- **Front-end (`script.js` e HTML do painel):**
   - `formatarItensPedidoRelatorio(pedido)`
   - `flagAtiva(valor)`
   - `obterComplementosPedido(pedido)`
@@ -39,24 +42,29 @@ Plataforma web multi-tenant para restaurantes e espetinhos, com cardápio digita
   - `enviarRelatorio(canal)`
   - `enviarFechamentoZap(tipo)`
   - `verificarEstoqueCritico(listaProdutos)`
-- HTML do painel de relatórios
-  - `<ul id="listaPedidosDetalhados"></ul>`
-  - `<input type="email" id="emailRelatorio" placeholder="Digite o e-mail" />`
-  - Botões acionando `enviarRelatorio('whatsapp')` e `enviarRelatorio('email')`
+  - Elementos: `<ul id="listaPedidosDetalhados"></ul>`, `<input type="email" id="emailRelatorio" placeholder="Digite o e-mail" />`
+- **Back-end:**
+  - `server.js` (rotas, diagnóstico de ambiente e emissão de JWT)
+  - `middleware/authAdmin.js` (`exigirAdmin`)
 
 ## Endpoints da API (Back-end)
 
+- `POST /admin/login` — autentica `{ usuario, senha }` e retorna `{ mensagem, token }`.
 - `GET /api/config-pedido` — retorna configurações públicas da loja (ex.: `whatsappNumber`, `pixKey`, `emailRelatorioPadrao`).
 - `GET /api/relatorios/pedidos/:idCliente?inicio=AAAA-MM-DD&fim=AAAA-MM-DD` — lista os pedidos detalhados do período para o tenant informado.
-- `POST /api/relatorios/enviar-email` — recebe `{ tenantId, inicio, fim, emailDestino, textoRelatorio }` e envia o relatório via Resend.
+- `POST /api/relatorios/enviar-email` — rota protegida por `exigirAdmin`; recebe `{ tenantId, inicio, fim, emailDestino, textoRelatorio }` e envia o relatório via Resend.
 
 ## Variáveis de Ambiente
 
-Configure no servidor (`.env` local ou painel do Render):
+Configure no `.env` local e em **Settings → Environment Variables** na **Vercel** (marcadas para **Production**):
 
 ```env
 DATABASE_URL=sua_string_de_conexao_neon_postgresql
+ADMIN_USER=seu_usuario_admin
+ADMIN_PASS_HASH=$2b$10$hash_bcrypt_da_senha
+JWT_SECRET=sua_chave_secreta_jwt
 RESEND_API_KEY=sua_chave_api_resend
+RESEND_FROM=Relatorios <relatorios@seudominio.com>
 WHATSAPP_NUMBER=5581999999999
 PIX_KEY=sua_chave_pix
 EMAIL_RELATORIO=seu_email_padrao@dominio.com
@@ -76,8 +84,9 @@ EMAIL_RELATORIO=seu_email_padrao@dominio.com
    ```
 3. Abra o front-end (ex.: com Live Server no VS Code ou servido localmente) e garanta que `BACKEND_URL` e `ID_CLIENTE` apontem para o ambiente desejado.
 
-## Como Testar o Envio de Relatórios
+## Como Testar e Fazer Deploy
 
-1. Acesse o painel de relatórios e carregue um período com pedidos para popular `#listaPedidosDetalhados`.
-2. Clique em **Enviar por WhatsApp** para conferir a formatação da mensagem.
-3. Preencha o campo `#emailRelatorio`, clique em **Enviar por E-mail** e verifique a confirmação na tela e os logs do servidor.
+1. Atualize as variáveis na Vercel e execute **Redeploy** em **Deployments**.
+2. Nos logs, confira o diagnóstico inicial (`adminUserConfigurado`, `adminPassHashConfigurado`, `jwtSecretConfigurado`).
+3. Faça login em `POST /admin/login` para obter o token JWT.
+4. Carregue um período com pedidos para popular `#listaPedidosDetalhados`, teste **WhatsApp** e, com `#emailRelatorio` preenchido, teste **Enviar por E-mail** (em caso de `401` do Resend, gere uma nova chave em **API keys**).
